@@ -1,0 +1,17 @@
+{
+  "name": "create-video-project",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prepare": "node prepare.mjs",
+    "lint": "bun run prepare --require-timeline && bash hyperframes.sh lint --json",
+    "check": "bun run prepare --require-timeline && bash hyperframes.sh check --json",
+    "snapshot": "bun run prepare --require-timeline && bash hyperframes.sh snapshot",
+    "render": "bun run prepare --require-timeline && bash hyperframes.sh render --quality delivery --fps 30 --workers 2 --strict --output out/render.mp4"
+  },
+  "devDependencies": {
+    "hyperframes": "0.9.96",
+    "gsap": "3.14.2",
+    "playwright": "1.65.1"
+  }
+}

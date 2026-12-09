@@ -1,0 +1,1010 @@
+{
+  "version": 1,
+  "model": "gradium/phonon-31m-en",
+  "model_revision": "8f7a37c94a4c58b04c8287300c53f11d2e208eae",
+  "voice_revision": "0ee17205f254b5abc43b266c8a0f215565c352f7",
+  "runtime": "ptts==0.7.1",
+  "entries": {
+    "HOA": {
+      "say": "H-O-A",
+      "voices": ["trevor"],
+      "verification": {
+        "date": "2026-11-26",
+        "source": "create-video pronounce test, fixed seed 4242424242424242; retained the reviewer's 2026-11-25 full-narration winner because raw HOA was heard as OA and spaced letters hesitated in that context",
+        "asr": "whisper.cpp small.en, temperature=0, no fallback (standard contexts); earlier reported full-narration ASR model unrecorded",
+        "contexts": ["The HOA result is ready.", "We checked HOA before the release.", "Please review HOA with the team."],
+        "measurements": [
+          {"context": "The HOA result is ready.", "heard": "The HOA result is ready.", "recognized": true, "duration_seconds": 1.93, "max_gap_seconds": 0.1, "findings": []},
+          {"context": "We checked HOA before the release.", "heard": "We checked HOA before the release.", "recognized": true, "duration_seconds": 2.98, "max_gap_seconds": 0.32, "findings": []},
+          {"context": "Please review HOA with the team.", "heard": "Please review HOA with the team.", "recognized": true, "duration_seconds": 2.69, "max_gap_seconds": 0.17, "findings": []}
+        ]
+      },
+      "variants": [
+        {
+          "say": "HOA",
+          "voices": [
+            "spencer"
+          ],
+          "verification": {
+            "date": "2026-11-26",
+            "source": "create-video pronounce test; fixed seed 4242424242424242; three standard contexts; voice=spencer; human check: the reviewer listened and answered 'Good as is' on 2026-11-30 (sample 'Open the HOA ledger. The HOA charge is due Friday.', a production narration review)",
+            "asr": "whisper.cpp small.en, temperature=0, no fallback",
+            "contexts": [
+              "The HOA result is ready.",
+              "We checked HOA before the release.",
+              "Please review HOA with the team."
+            ],
+            "measurements": [
+              {
+                "context": "The HOA result is ready.",
+                "heard": "The HOA result is ready.",
+                "recognized": true,
+                "duration_seconds": 1.57,
+                "max_gap_seconds": 0.09,
+                "findings": []
+              },
+              {
+                "context": "We checked HOA before the release.",
+                "heard": "We checked HOA before the release.",
+                "recognized": true,
+                "duration_seconds": 2.07,
+                "max_gap_seconds": 0,
+                "findings": []
+              },
+              {
+                "context": "Please review HOA with the team.",
+                "heard": "Please review HOA with the team.",
+                "recognized": true,
+                "duration_seconds": 2.14,
+                "max_gap_seconds": 0.21,
+                "findings": []
+              }
+            ]
+          }
+        },
+        {
+          "say": "HOA",
+          "voices": [
+            "micah"
+          ],
+          "verification": {
+            "date": "2026-11-26",
+            "source": "create-video pronounce test; fixed seed 4242424242424242; three standard contexts; voice=micah",
+            "asr": "whisper.cpp small.en, temperature=0, no fallback",
+            "contexts": [
+              "The HOA result is ready.",
+              "We checked HOA before the release.",
+              "Please review HOA with the team."
+            ],
+            "measurements": [
+              {
+                "context": "The HOA result is ready.",
+                "heard": "The HOA result is ready.",
+                "recognized": true,
+                "duration_seconds": 1.53,
+                "max_gap_seconds": 0.08,
+                "findings": []
+              },
+              {
+                "context": "We checked HOA before the release.",
+                "heard": "We checked HOA before the release.",
+                "recognized": true,
+                "duration_seconds": 2.14,
+                "max_gap_seconds": 0.11,
+                "findings": []
+              },
+              {
+                "context": "Please review HOA with the team.",
+                "heard": "Please review HOA with the team.",
+                "recognized": true,
+                "duration_seconds": 1.86,
+                "max_gap_seconds": 0.08,
+                "findings": []
+              }
+            ]
+          }
+        },
+        {
+          "say": "HOA",
+          "voices": [
+            "easton"
+          ],
+          "verification": {
+            "date": "2026-11-26",
+            "source": "create-video pronounce test; fixed seed 4242424242424242; three standard contexts; voice=easton",
+            "asr": "whisper.cpp small.en, temperature=0, no fallback",
+            "contexts": [
+              "The HOA result is ready.",
+              "We checked HOA before the release.",
+              "Please review HOA with the team."
+            ],
+            "measurements": [
+              {
+                "context": "The HOA result is ready.",
+                "heard": "The HOA result is ready.",
+                "recognized": true,
+                "duration_seconds": 1.55,
+                "max_gap_seconds": 0.06,
+                "findings": []
+              },
+              {
+                "context": "We checked HOA before the release.",
+                "heard": "We checked HOA before the release.",
+                "recognized": true,
+                "duration_seconds": 1.94,
+                "max_gap_seconds": 0.1,
+                "findings": []
+              },
+              {
+                "context": "Please review HOA with the team.",
+                "heard": "please review HOA with the team.",
+                "recognized": true,
+                "duration_seconds": 1.7,
+                "max_gap_seconds": 0.09,
+                "findings": []
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "HOAs": {
+      "say": "HOAs",
+      "voices": ["trevor"],
+      "verification": {
+        "date": "2026-11-26",
+        "source": "create-video pronounce test, fixed seed 4242424242424242; also the reviewer's 2026-11-25 measured full-narration winner, a production video",
+        "asr": "whisper.cpp small.en, temperature=0, no fallback (standard contexts); earlier reported full-narration ASR model unrecorded",
+        "contexts": ["The HOAs result is ready.", "We checked HOAs before the release.", "Please review HOAs with the team."],
+        "measurements": [
+          {"context": "The HOAs result is ready.", "heard": "The HOA's result is ready.", "recognized": true, "duration_seconds": 1.81, "max_gap_seconds": 0.1, "findings": []},
+          {"context": "We checked HOAs before the release.", "heard": "We checked HOAs before the release.", "recognized": true, "duration_seconds": 2.31, "max_gap_seconds": 0.14, "findings": []},
+          {"context": "Please review HOAs with the team.", "heard": "Please review HOAs with the team.", "recognized": true, "duration_seconds": 2, "max_gap_seconds": 0.02, "findings": []}
+        ]
+      },
+      "variants": [
+        {
+          "say": "HOAs",
+          "voices": [
+            "spencer"
+          ],
+          "verification": {
+            "date": "2026-11-26",
+            "source": "create-video pronounce test; fixed seed 4242424242424242; three standard contexts; voice=spencer",
+            "asr": "whisper.cpp small.en, temperature=0, no fallback",
+            "contexts": [
+              "The HOAs result is ready.",
+              "We checked HOAs before the release.",
+              "Please review HOAs with the team."
+            ],
+            "measurements": [
+              {
+                "context": "The HOAs result is ready.",
+                "heard": "The HOA's result is ready.",
+                "recognized": true,
+                "duration_seconds": 1.63,
+                "max_gap_seconds": 0,
+                "findings": []
+              },
+              {
+                "context": "We checked HOAs before the release.",
+                "heard": "We checked HOAs before the release.",
+                "recognized": true,
+                "duration_seconds": 2.03,
+                "max_gap_seconds": 0.13,
+                "findings": []
+              },
+              {
+                "context": "Please review HOAs with the team.",
+                "heard": "Please review HOAs with the team.",
+                "recognized": true,
+                "duration_seconds": 2.36,
+                "max_gap_seconds": 0.35,
+                "findings": []
+              }
+            ]
+          }
+        },
+        {
+          "say": "HOAs",
+          "voices": [
+            "micah"
+          ],
+          "verification": {
+            "date": "2026-11-26",
+            "source": "create-video pronounce test; fixed seed 4242424242424242; three standard contexts; voice=micah",
+            "asr": "whisper.cpp small.en, temperature=0, no fallback",
+            "contexts": [
+              "The HOAs result is ready.",
+              "We checked HOAs before the release.",
+              "Please review HOAs with the team."
+            ],
+            "measurements": [
+              {
+                "context": "The HOAs result is ready.",
+                "heard": "The HOA's result is ready.",
+                "recognized": true,
+                "duration_seconds": 1.74,
+                "max_gap_seconds": 0,
+                "findings": []
+              },
+              {
+                "context": "We checked HOAs before the release.",
+                "heard": "We checked HOAs before the release.",
+                "recognized": true,
+                "duration_seconds": 2.27,
+                "max_gap_seconds": 0.11,
+                "findings": []
+              },
+              {
+                "context": "Please review HOAs with the team.",
+                "heard": "Please review HOAs with the team.",
+                "recognized": true,
+                "duration_seconds": 1.97,
+                "max_gap_seconds": 0.08,
+                "findings": []
+              }
+            ]
+          }
+        },
+        {
+          "say": "HOAs",
+          "voices": [
+            "easton"
+          ],
+          "verification": {
+            "date": "2026-11-26",
+            "source": "create-video pronounce test; fixed seed 4242424242424242; three standard contexts; voice=easton",
+            "asr": "whisper.cpp small.en, temperature=0, no fallback",
+            "contexts": [
+              "The HOAs result is ready.",
+              "We checked HOAs before the release.",
+              "Please review HOAs with the team."
+            ],
+            "measurements": [
+              {
+                "context": "The HOAs result is ready.",
+                "heard": "The HOA's result is ready.",
+                "recognized": true,
+                "duration_seconds": 1.64,
+                "max_gap_seconds": 0.08,
+                "findings": []
+              },
+              {
+                "context": "We checked HOAs before the release.",
+                "heard": "We checked HOAs before the release.",
+                "recognized": true,
+                "duration_seconds": 2.11,
+                "max_gap_seconds": 0.1,
+                "findings": []
+              },
+              {
+                "context": "Please review HOAs with the team.",
+                "heard": "Please review HOAs with the team.",
+                "recognized": true,
+                "duration_seconds": 1.79,
+                "max_gap_seconds": 0.05,
+                "findings": []
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "AI": {
+      "say": "AI",
+      "voices": ["trevor"],
+      "verification": {
+        "date": "2026-11-26",
+        "source": "create-video pronounce test, fixed seed 4242424242424242; also the reviewer's 2026-11-25 measured full-narration winner, a production video",
+        "asr": "whisper.cpp small.en, temperature=0, no fallback (standard contexts); earlier reported full-narration ASR model unrecorded",
+        "contexts": ["The AI result is ready.", "We checked AI before the release.", "Please review AI with the team."],
+        "measurements": [
+          {"context": "The AI result is ready.", "heard": "The AI result is ready.", "recognized": true, "duration_seconds": 1.46, "max_gap_seconds": 0.13, "findings": []},
+          {"context": "We checked AI before the release.", "heard": "We checked AI before the release.", "recognized": true, "duration_seconds": 2, "max_gap_seconds": 0.13, "findings": []},
+          {"context": "Please review AI with the team.", "heard": "please review AI with the team.", "recognized": true, "duration_seconds": 1.73, "max_gap_seconds": 0.06, "findings": []}
+        ]
+      },
+      "variants": [
+        {
+          "say": "A I",
+          "voices": [
+            "spencer"
+          ],
+          "verification": {
+            "date": "2026-11-26",
+            "source": "create-video pronounce test; fixed seed 4242424242424242; three standard contexts; voice=spencer",
+            "asr": "whisper.cpp small.en, temperature=0, no fallback",
+            "contexts": [
+              "The AI result is ready.",
+              "We checked AI before the release.",
+              "Please review AI with the team."
+            ],
+            "measurements": [
+              {
+                "context": "The AI result is ready.",
+                "heard": "The AI result is ready.",
+                "recognized": true,
+                "duration_seconds": 1.5,
+                "max_gap_seconds": 0.1,
+                "findings": []
+              },
+              {
+                "context": "We checked AI before the release.",
+                "heard": "We checked \"AI\" before the release.",
+                "recognized": true,
+                "duration_seconds": 1.98,
+                "max_gap_seconds": 0.23,
+                "findings": []
+              },
+              {
+                "context": "Please review AI with the team.",
+                "heard": "Please review AI with the team.",
+                "recognized": true,
+                "duration_seconds": 1.98,
+                "max_gap_seconds": 0.09,
+                "findings": []
+              }
+            ]
+          }
+        },
+        {
+          "say": "AI",
+          "voices": [
+            "micah"
+          ],
+          "verification": {
+            "date": "2026-11-26",
+            "source": "create-video pronounce test; fixed seed 4242424242424242; three standard contexts; voice=micah",
+            "asr": "whisper.cpp small.en, temperature=0, no fallback",
+            "contexts": [
+              "The AI result is ready.",
+              "We checked AI before the release.",
+              "Please review AI with the team."
+            ],
+            "measurements": [
+              {
+                "context": "The AI result is ready.",
+                "heard": "The AI result is ready.",
+                "recognized": true,
+                "duration_seconds": 1.37,
+                "max_gap_seconds": 0.09,
+                "findings": []
+              },
+              {
+                "context": "We checked AI before the release.",
+                "heard": "We checked AI before the release.",
+                "recognized": true,
+                "duration_seconds": 1.94,
+                "max_gap_seconds": 0.11,
+                "findings": []
+              },
+              {
+                "context": "Please review AI with the team.",
+                "heard": "Please review AI with the team.",
+                "recognized": true,
+                "duration_seconds": 1.72,
+                "max_gap_seconds": 0.06,
+                "findings": []
+              }
+            ]
+          }
+        },
+        {
+          "say": "AI",
+          "voices": [
+            "easton"
+          ],
+          "verification": {
+            "date": "2026-11-26",
+            "source": "create-video pronounce test; fixed seed 4242424242424242; three standard contexts; voice=easton",
+            "asr": "whisper.cpp small.en, temperature=0, no fallback",
+            "contexts": [
+              "The AI result is ready.",
+              "We checked AI before the release.",
+              "Please review AI with the team."
+            ],
+            "measurements": [
+              {
+                "context": "The AI result is ready.",
+                "heard": "The AI result is ready.",
+                "recognized": true,
+                "duration_seconds": 1.41,
+                "max_gap_seconds": 0.07,
+                "findings": []
+              },
+              {
+                "context": "We checked AI before the release.",
+                "heard": "We checked AI before the release.",
+                "recognized": true,
+                "duration_seconds": 1.79,
+                "max_gap_seconds": 0.13,
+                "findings": []
+              },
+              {
+                "context": "Please review AI with the team.",
+                "heard": "please review AI with the team.",
+                "recognized": true,
+                "duration_seconds": 1.63,
+                "max_gap_seconds": 0.12,
+                "findings": []
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "ID": {
+      "say": "eye-dee",
+      "voices": ["trevor"],
+      "verification": {
+        "date": "2026-11-26",
+        "source": "create-video pronounce test, fixed seed 4242424242424242; retained the reviewer's 2026-11-25 full-narration winner because spaced I D hesitated in that context",
+        "asr": "whisper.cpp small.en, temperature=0, no fallback (standard contexts); earlier reported full-narration ASR model unrecorded",
+        "contexts": ["The ID result is ready.", "We checked ID before the release.", "Please review ID with the team."],
+        "measurements": [
+          {"context": "The ID result is ready.", "heard": "The ID result is ready.", "recognized": true, "duration_seconds": 1.54, "max_gap_seconds": 0.09, "findings": []},
+          {"context": "We checked ID before the release.", "heard": "We checked ID before the release.", "recognized": true, "duration_seconds": 1.99, "max_gap_seconds": 0.12, "findings": []},
+          {"context": "Please review ID with the team.", "heard": "please review ID with the team.", "recognized": true, "duration_seconds": 1.75, "max_gap_seconds": 0.05, "findings": []}
+        ]
+      },
+      "variants": [
+        {
+          "say": "ID",
+          "voices": [
+            "spencer"
+          ],
+          "verification": {
+            "date": "2026-11-26",
+            "source": "create-video pronounce test; fixed seed 4242424242424242; three standard contexts; voice=spencer",
+            "asr": "whisper.cpp small.en, temperature=0, no fallback",
+            "contexts": [
+              "The ID result is ready.",
+              "We checked ID before the release.",
+              "Please review ID with the team."
+            ],
+            "measurements": [
+              {
+                "context": "The ID result is ready.",
+                "heard": "The ID result is ready.",
+                "recognized": true,
+                "duration_seconds": 1.39,
+                "max_gap_seconds": 0.1,
+                "findings": []
+              },
+              {
+                "context": "We checked ID before the release.",
+                "heard": "We checked ID before the release.",
+                "recognized": true,
+                "duration_seconds": 1.78,
+                "max_gap_seconds": 0.11,
+                "findings": []
+              },
+              {
+                "context": "Please review ID with the team.",
+                "heard": "Please review ID with the team.",
+                "recognized": true,
+                "duration_seconds": 1.66,
+                "max_gap_seconds": 0.07,
+                "findings": []
+              }
+            ]
+          }
+        },
+        {
+          "say": "I D",
+          "voices": [
+            "micah"
+          ],
+          "verification": {
+            "date": "2026-11-26",
+            "source": "create-video pronounce test; fixed seed 4242424242424242; three standard contexts; voice=micah",
+            "asr": "whisper.cpp small.en, temperature=0, no fallback",
+            "contexts": [
+              "The ID result is ready.",
+              "We checked ID before the release.",
+              "Please review ID with the team."
+            ],
+            "measurements": [
+              {
+                "context": "The ID result is ready.",
+                "heard": "The ID result is ready.",
+                "recognized": true,
+                "duration_seconds": 1.5,
+                "max_gap_seconds": 0.11,
+                "findings": []
+              },
+              {
+                "context": "We checked ID before the release.",
+                "heard": "We checked ID before the release.",
+                "recognized": true,
+                "duration_seconds": 1.91,
+                "max_gap_seconds": 0.1,
+                "findings": []
+              },
+              {
+                "context": "Please review ID with the team.",
+                "heard": "Please review ID with the team.",
+                "recognized": true,
+                "duration_seconds": 1.64,
+                "max_gap_seconds": 0.08,
+                "findings": []
+              }
+            ]
+          }
+        },
+        {
+          "say": "ID",
+          "voices": [
+            "easton"
+          ],
+          "verification": {
+            "date": "2026-11-26",
+            "source": "create-video pronounce test; fixed seed 4242424242424242; three standard contexts; voice=easton",
+            "asr": "whisper.cpp small.en, temperature=0, no fallback",
+            "contexts": [
+              "The ID result is ready.",
+              "We checked ID before the release.",
+              "Please review ID with the team."
+            ],
+            "measurements": [
+              {
+                "context": "The ID result is ready.",
+                "heard": "The ID result is ready.",
+                "recognized": true,
+                "duration_seconds": 1.48,
+                "max_gap_seconds": 0,
+                "findings": []
+              },
+              {
+                "context": "We checked ID before the release.",
+                "heard": "We checked ID before the release.",
+                "recognized": true,
+                "duration_seconds": 1.79,
+                "max_gap_seconds": 0.09,
+                "findings": []
+              },
+              {
+                "context": "Please review ID with the team.",
+                "heard": "please review ID with the team.",
+                "recognized": true,
+                "duration_seconds": 1.49,
+                "max_gap_seconds": 0.07,
+                "findings": []
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "API": {
+      "say": "API",
+      "voices": ["trevor"],
+      "verification": {
+        "date": "2026-11-26",
+        "source": "create-video pronounce test; fixed seed 4242424242424242; three standard contexts",
+        "asr": "whisper.cpp small.en, temperature=0, no fallback",
+        "contexts": ["The API result is ready.", "We checked API before the release.", "Please review API with the team."],
+        "measurements": [
+          {"context": "The API result is ready.", "heard": "The API result is ready.", "recognized": true, "duration_seconds": 1.73, "max_gap_seconds": 0.1, "findings": []},
+          {"context": "We checked API before the release.", "heard": "We checked API before the release.", "recognized": true, "duration_seconds": 2.23, "max_gap_seconds": 0.12, "findings": []},
+          {"context": "Please review API with the team.", "heard": "please review API with the team.", "recognized": true, "duration_seconds": 1.89, "max_gap_seconds": 0.01, "findings": []}
+        ]
+      },
+      "variants": [
+        {
+          "say": "API",
+          "voices": [
+            "spencer"
+          ],
+          "verification": {
+            "date": "2026-11-26",
+            "source": "create-video pronounce test; fixed seed 4242424242424242; three standard contexts; voice=spencer",
+            "asr": "whisper.cpp small.en, temperature=0, no fallback",
+            "contexts": [
+              "The API result is ready.",
+              "We checked API before the release.",
+              "Please review API with the team."
+            ],
+            "measurements": [
+              {
+                "context": "The API result is ready.",
+                "heard": "The API result is ready.",
+                "recognized": true,
+                "duration_seconds": 1.55,
+                "max_gap_seconds": 0,
+                "findings": []
+              },
+              {
+                "context": "We checked API before the release.",
+                "heard": "we checked API before the release.",
+                "recognized": true,
+                "duration_seconds": 1.98,
+                "max_gap_seconds": 0.12,
+                "findings": []
+              },
+              {
+                "context": "Please review API with the team.",
+                "heard": "Please review API with the team.",
+                "recognized": true,
+                "duration_seconds": 1.91,
+                "max_gap_seconds": 0,
+                "findings": []
+              }
+            ]
+          }
+        },
+        {
+          "say": "API",
+          "voices": [
+            "micah"
+          ],
+          "verification": {
+            "date": "2026-11-26",
+            "source": "create-video pronounce test; fixed seed 4242424242424242; three standard contexts; voice=micah",
+            "asr": "whisper.cpp small.en, temperature=0, no fallback",
+            "contexts": [
+              "The API result is ready.",
+              "We checked API before the release.",
+              "Please review API with the team."
+            ],
+            "measurements": [
+              {
+                "context": "The API result is ready.",
+                "heard": "The API result is ready.",
+                "recognized": true,
+                "duration_seconds": 1.59,
+                "max_gap_seconds": 0.1,
+                "findings": []
+              },
+              {
+                "context": "We checked API before the release.",
+                "heard": "We checked API before the release.",
+                "recognized": true,
+                "duration_seconds": 2.07,
+                "max_gap_seconds": 0,
+                "findings": []
+              },
+              {
+                "context": "Please review API with the team.",
+                "heard": "Please review API with the team.",
+                "recognized": true,
+                "duration_seconds": 1.76,
+                "max_gap_seconds": 0.08,
+                "findings": []
+              }
+            ]
+          }
+        },
+        {
+          "say": "API",
+          "voices": [
+            "easton"
+          ],
+          "verification": {
+            "date": "2026-11-26",
+            "source": "create-video pronounce test; fixed seed 4242424242424242; three standard contexts; voice=easton",
+            "asr": "whisper.cpp small.en, temperature=0, no fallback",
+            "contexts": [
+              "The API result is ready.",
+              "We checked API before the release.",
+              "Please review API with the team."
+            ],
+            "measurements": [
+              {
+                "context": "The API result is ready.",
+                "heard": "The API result is ready.",
+                "recognized": true,
+                "duration_seconds": 1.56,
+                "max_gap_seconds": 0.11,
+                "findings": []
+              },
+              {
+                "context": "We checked API before the release.",
+                "heard": "We checked API before the release.",
+                "recognized": true,
+                "duration_seconds": 1.91,
+                "max_gap_seconds": 0.12,
+                "findings": []
+              },
+              {
+                "context": "Please review API with the team.",
+                "heard": "please review API with the team.",
+                "recognized": true,
+                "duration_seconds": 1.63,
+                "max_gap_seconds": 0.13,
+                "findings": []
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "SQL": {
+      "say": "SQL",
+      "voices": ["trevor"],
+      "verification": {
+        "date": "2026-11-26",
+        "source": "create-video pronounce test; fixed seed 4242424242424242; three standard contexts",
+        "asr": "whisper.cpp small.en, temperature=0, no fallback",
+        "contexts": ["The SQL result is ready.", "We checked SQL before the release.", "Please review SQL with the team."],
+        "measurements": [
+          {"context": "The SQL result is ready.", "heard": "The SQL result is ready.", "recognized": true, "duration_seconds": 1.69, "max_gap_seconds": 0.08, "findings": []},
+          {"context": "We checked SQL before the release.", "heard": "We checked SQL before the release.", "recognized": true, "duration_seconds": 2.31, "max_gap_seconds": 0.14, "findings": []},
+          {"context": "Please review SQL with the team.", "heard": "please review SQL with the team.", "recognized": true, "duration_seconds": 1.97, "max_gap_seconds": 0.17, "findings": []}
+        ]
+      },
+      "variants": [
+        {
+          "say": "SQL",
+          "voices": [
+            "spencer"
+          ],
+          "verification": {
+            "date": "2026-11-26",
+            "source": "create-video pronounce test; fixed seed 4242424242424242; three standard contexts; voice=spencer",
+            "asr": "whisper.cpp small.en, temperature=0, no fallback",
+            "contexts": [
+              "The SQL result is ready.",
+              "We checked SQL before the release.",
+              "Please review SQL with the team."
+            ],
+            "measurements": [
+              {
+                "context": "The SQL result is ready.",
+                "heard": "The SQL result is ready.",
+                "recognized": true,
+                "duration_seconds": 1.56,
+                "max_gap_seconds": 0.21,
+                "findings": []
+              },
+              {
+                "context": "We checked SQL before the release.",
+                "heard": "We checked SQL before the release.",
+                "recognized": true,
+                "duration_seconds": 2.15,
+                "max_gap_seconds": 0.15,
+                "findings": []
+              },
+              {
+                "context": "Please review SQL with the team.",
+                "heard": "Please review SQL with the team.",
+                "recognized": true,
+                "duration_seconds": 1.99,
+                "max_gap_seconds": 0.23,
+                "findings": []
+              }
+            ]
+          }
+        },
+        {
+          "say": "SQL",
+          "voices": [
+            "micah"
+          ],
+          "verification": {
+            "date": "2026-11-26",
+            "source": "create-video pronounce test; fixed seed 4242424242424242; three standard contexts; voice=micah",
+            "asr": "whisper.cpp small.en, temperature=0, no fallback",
+            "contexts": [
+              "The SQL result is ready.",
+              "We checked SQL before the release.",
+              "Please review SQL with the team."
+            ],
+            "measurements": [
+              {
+                "context": "The SQL result is ready.",
+                "heard": "The SQL result is ready.",
+                "recognized": true,
+                "duration_seconds": 1.74,
+                "max_gap_seconds": 0.11,
+                "findings": []
+              },
+              {
+                "context": "We checked SQL before the release.",
+                "heard": "We checked SQL before the release.",
+                "recognized": true,
+                "duration_seconds": 2.15,
+                "max_gap_seconds": 0.14,
+                "findings": []
+              },
+              {
+                "context": "Please review SQL with the team.",
+                "heard": "Please review SQL with the team.",
+                "recognized": true,
+                "duration_seconds": 1.89,
+                "max_gap_seconds": 0.06,
+                "findings": []
+              }
+            ]
+          }
+        },
+        {
+          "say": "SQL",
+          "voices": [
+            "easton"
+          ],
+          "verification": {
+            "date": "2026-11-26",
+            "source": "create-video pronounce test; fixed seed 4242424242424242; three standard contexts; voice=easton",
+            "asr": "whisper.cpp small.en, temperature=0, no fallback",
+            "contexts": [
+              "The SQL result is ready.",
+              "We checked SQL before the release.",
+              "Please review SQL with the team."
+            ],
+            "measurements": [
+              {
+                "context": "The SQL result is ready.",
+                "heard": "The SQL result is ready.",
+                "recognized": true,
+                "duration_seconds": 1.62,
+                "max_gap_seconds": 0.14,
+                "findings": []
+              },
+              {
+                "context": "We checked SQL before the release.",
+                "heard": "We checked SQL before the release.",
+                "recognized": true,
+                "duration_seconds": 2.05,
+                "max_gap_seconds": 0.14,
+                "findings": []
+              },
+              {
+                "context": "Please review SQL with the team.",
+                "heard": "please review SQL with the team.",
+                "recognized": true,
+                "duration_seconds": 1.73,
+                "max_gap_seconds": 0.18,
+                "findings": []
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "LLM": {
+      "say": "LLM",
+      "voices": ["trevor"],
+      "verification": {
+        "date": "2026-11-26",
+        "source": "create-video pronounce test; fixed seed 4242424242424242; three standard contexts",
+        "asr": "whisper.cpp small.en, temperature=0, no fallback",
+        "contexts": ["The LLM result is ready.", "We checked LLM before the release.", "Please review LLM with the team."],
+        "measurements": [
+          {"context": "The LLM result is ready.", "heard": "The LLM result is ready.", "recognized": true, "duration_seconds": 1.61, "max_gap_seconds": 0.13, "findings": []},
+          {"context": "We checked LLM before the release.", "heard": "We checked LLM before the release.", "recognized": true, "duration_seconds": 2.23, "max_gap_seconds": 0.13, "findings": []},
+          {"context": "Please review LLM with the team.", "heard": "Please review LLM with the team.", "recognized": true, "duration_seconds": 1.95, "max_gap_seconds": 0, "findings": []}
+        ]
+      },
+      "variants": [
+        {
+          "say": "LLM",
+          "voices": [
+            "spencer"
+          ],
+          "verification": {
+            "date": "2026-11-26",
+            "source": "create-video pronounce test; fixed seed 4242424242424242; three standard contexts; voice=spencer",
+            "asr": "whisper.cpp small.en, temperature=0, no fallback",
+            "contexts": [
+              "The LLM result is ready.",
+              "We checked LLM before the release.",
+              "Please review LLM with the team."
+            ],
+            "measurements": [
+              {
+                "context": "The LLM result is ready.",
+                "heard": "The LLM result is ready.",
+                "recognized": true,
+                "duration_seconds": 1.69,
+                "max_gap_seconds": 0.1,
+                "findings": []
+              },
+              {
+                "context": "We checked LLM before the release.",
+                "heard": "We checked LLM before the release.",
+                "recognized": true,
+                "duration_seconds": 2.18,
+                "max_gap_seconds": 0.13,
+                "findings": []
+              },
+              {
+                "context": "Please review LLM with the team.",
+                "heard": "Please review LLM with the team.",
+                "recognized": true,
+                "duration_seconds": 1.98,
+                "max_gap_seconds": 0.05,
+                "findings": []
+              }
+            ]
+          }
+        },
+        {
+          "say": "LLM",
+          "voices": [
+            "micah"
+          ],
+          "verification": {
+            "date": "2026-11-26",
+            "source": "create-video pronounce test; fixed seed 4242424242424242; three standard contexts; voice=micah",
+            "asr": "whisper.cpp small.en, temperature=0, no fallback",
+            "contexts": [
+              "The LLM result is ready.",
+              "We checked LLM before the release.",
+              "Please review LLM with the team."
+            ],
+            "measurements": [
+              {
+                "context": "The LLM result is ready.",
+                "heard": "The LLM result is ready.",
+                "recognized": true,
+                "duration_seconds": 1.67,
+                "max_gap_seconds": 0.1,
+                "findings": []
+              },
+              {
+                "context": "We checked LLM before the release.",
+                "heard": "We checked LLM before the release.",
+                "recognized": true,
+                "duration_seconds": 2.15,
+                "max_gap_seconds": 0.1,
+                "findings": []
+              },
+              {
+                "context": "Please review LLM with the team.",
+                "heard": "Please review LLM with the team.",
+                "recognized": true,
+                "duration_seconds": 1.85,
+                "max_gap_seconds": 0.06,
+                "findings": []
+              }
+            ]
+          }
+        },
+        {
+          "say": "LLM",
+          "voices": [
+            "easton"
+          ],
+          "verification": {
+            "date": "2026-11-26",
+            "source": "create-video pronounce test; fixed seed 4242424242424242; three standard contexts; voice=easton",
+            "asr": "whisper.cpp small.en, temperature=0, no fallback",
+            "contexts": [
+              "The LLM result is ready.",
+              "We checked LLM before the release.",
+              "Please review LLM with the team."
+            ],
+            "measurements": [
+              {
+                "context": "The LLM result is ready.",
+                "heard": "The LLM result is ready.",
+                "recognized": true,
+                "duration_seconds": 1.65,
+                "max_gap_seconds": 0.1,
+                "findings": []
+              },
+              {
+                "context": "We checked LLM before the release.",
+                "heard": "We checked LLM before the release.",
+                "recognized": true,
+                "duration_seconds": 2.01,
+                "max_gap_seconds": 0.1,
+                "findings": []
+              },
+              {
+                "context": "Please review LLM with the team.",
+                "heard": "please review LLM with the team.",
+                "recognized": true,
+                "duration_seconds": 1.83,
+                "max_gap_seconds": 0,
+                "findings": []
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

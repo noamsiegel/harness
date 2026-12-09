@@ -1,0 +1,10 @@
+<template>
+<style>#root{position:absolute;inset:0;background:var(--canvas)}</style>
+<div id="root" data-composition-id="intro" data-width="1920" data-height="1080"><div id="intro-world" style="position:absolute;inset:0"></div></div>
+<script>
+const parent=document.getElementById('intro-world');
+const tl=gsap.timeline({paused:true});
+tl.add(VideoKit.titleCard({parent,id:'intro-claim',title:'One clear idea',subtitle:'Replace this scene after the script and storyboard are approved.',y:260}).timeline,0);
+window.__timelines=window.__timelines||{};window.__timelines.intro=tl;
+</script>
+</template>

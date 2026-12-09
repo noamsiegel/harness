@@ -1,0 +1,44 @@
+---
+name: create-video
+description: "Create, narrate, edit and export local animated explainers with HyperFrames and Phonon. USE WHEN animated explanation, explainer video, diagram animation, or edit an explainer."
+---
+
+# create-video
+
+Teach one audience from producing sources with original diagrams and synthetic examples.
+
+## Commands
+
+`Tools/create-video.ts` lives next to this skill's `SKILL.md`. Run it with `bun Tools/create-video.ts` from the skill directory. `create-video check` prints the symlink command for adding `create-video` to PATH. Commands: `new`, `check`, `capture [--only ID,...]`, `narrate`, `compose`, `lint`, `audit`, `storyboard`, `export`, `watch`, `cleanup [--dry-run]`, `feedback`.
+
+Project-local `./node_modules/.bin/hyperframes`: `init`, `preview`, `lint`, `check`, `snapshot`, `render`. Consult installed `--help`. Agents use headless capture, never interactive playback.
+
+## Route
+
+1. **INTAKE:** read `Workflows/write-script.md`; use its two `ask` forms. `check` installs nothing; setup is explicit. `new <slug>` defaults to `~/Videos/explainers/<slug>`.
+2. **SCRIPT:** one script agent writes the brief, fact ledger, exact narration, a `subject` case file with one canonical lifecycle (other outcomes are labeled hypotheticals), and each beat's `shots` from the installed layout catalog at `Tools/templates/project/kit/README.md` (copied to `<project>/kit/README.md` by `new`); run `pronounce check` against the shared voice/model lexicon and use `pronounce test TOKEN --save` only for missing entries or project overrides. Reference `Tools/templates/examples/catalog.video.json` (`new demo --example`) for a complete worked script. No agent writes animation code for standard shots; `custom` is the rare exception.
+   Chapter navigation uses duration-proportional segments. If rendered lint reports a clipped label, set a short optional `chapters[].nav`, keeping the approved `title` for chapter metadata and narration/captions; rerun narrate, compose and lint.
+   **UI walkthroughs** (teaching a real app's screens): the script agent writes a project `capture.ts` on `kit/capture.ts` (worked example `Tools/templates/examples/capture.example.ts`) that drives the app headlessly, names each action with a `mark` and asserts spoken labels with `says`; run `capture`, then use `screen` shots whose `sync` cues land every click on its spoken word (`step` counter, `tone` mistake/correct badge, `beside` source document). After the steps, one `mistakes` beat and a `checklist` recap. When the script has any `screen` shot with `step`, a `mistakes` shot or a `checklist` shot, `export` also writes a one-page cheat sheet (`dist/<id>-cheatsheet.pdf`, `.md`, `.png` to inspect); otherwise export reports `cheatsheet: none`. Never hand-write a `<video>` custom fragment.
+   Callout rectangles are snapshots, not tracked targets. Record a settled view mark after scrolling/loading and `sync` it at its spoken cue when needed; a callout alone does not retime the view. Use a callout's optional `until` narration cue to finish its fade before a save, scroll or navigation invalidates the rectangle. Prefer nearest explicit scrolling. Inspect every outline at its spoken cue and throughout the held frame, including the next synced segment.
+3. **GATE:** ONE cold-reader wave on the low model, then `narrate`, `compose`, `lint` and `audit` until clean, then `storyboard`. Capture refuses visible loading text, busy regions and progressbars before held boundaries; wait for the ready state in `capture.ts`, never a matching loading still. Inspect screen shots at start, midpoint and end for unlabelled spinners or blank document canvases, which the DOM gate cannot prove ready. ONE `ask` approval of brief + narration + stills together.
+4. **EXPORT:** `export --profile drive|pr|master` re-renders only stale chapters, mixes narration, and writes captions, transcript, chapters and provenance. Edits are `video.json` changes followed by narrate/compose/lint/export. When `check` or `compose` reports `kit: stale`, run `kit refresh` (backs up replaced files) before editing an existing project, then re-storyboard and inspect.
+5. **HAND OFF:** after every finished export (lint + audit clean), run `watch --profile PROFILE` to open the MP4 for the human reviewer (2026-11-25 and 2026-11-26). Optional `watchHosts` SSH aliases can select an active review Mac when the local Mac is idle. Never run it during capture or rendering, and never treat playback as agent review. Ask the human for an audiovisual verdict. Preserve local versions while they iterate. Only after approval, run `cleanup --dry-run`, inspect the plan, then `cleanup`; this removes local snapshots/intermediates, never current `dist`.
+   Uploading or sharing is out of scope for this skill.
+
+Every report of a created or exported video names its absolute file path. Storyboard and review pages get their absolute path too.
+
+Targets: approval to review copy under 10 minutes for six minutes of video; edits under two minutes. Judge look against WWDC and 3Blue1Brown clips, not render success.
+
+## Feedback (required)
+
+Before your final answer on any create-video task, run `create-video feedback "<problem> -> <fix>"` once, or `create-video feedback --kind none none`. Report each blocking problem when it happens. Subagents run it too; their Friction line does not reach the local log. Feedback stays local; fix or delegate skill friction before closing using the local feedback log.
+
+## Hard rules
+
+- Projects/exports stay local, outside git worktrees; never commit them. Execute trusted local code only.
+- No resident/customer PII or production screenshots unless the brief records the reviewer's `internal-real-data` opt-in. Record it in `video.json` as `privacy: {mode: "internal-real-data", optIn: "<the reviewer's words + date>", blur: true}`; blur defaults on. In this mode, capture only approved screens and blur sensitive regions. Never invent a blur guarantee from the flag: inspect the actual captures. Normal videos use invented data. `capture` refuses unless `privacy.mode` is `internal-real-data` or `synthetic` (the captured app holds only invented data). No credentials or voices; source-backed internal architecture needs destination-appropriate review.
+- A captured clip shows only what the real app rendered plus the pointer and click ripple; callouts, zoom and the step counter belong to the `screen` layout. Headless Chromium omits native `<select>` popups; show the genuine selected-value change, never a fabricated menu (the reviewer, 2026-11-26).
+- Never auto-publish, create accounts or broaden access. No global installs or voice cloning.
+- Agents never play audio aloud for themselves, open media players for inspection or a visible browser. Inspect PNGs; paths/checks are not visual review. Image viewers in agent tools downscale and recompress large frames, which can blur or merge glyphs: before claiming a text or pixel defect, crop the region at native size (`ffmpeg -vf crop=W:H:X:Y`) and inspect the crop. `watch` is solely the automatic human handoff after export.
+- Never put production or meta labels on screen or in sidecars (synthetic narration/voice, AI-generated, internal briefing, etc.; the reviewer, 2026-11-26). Keep technical voice/model records in provenance.json only; preserve captions/transcript and source qualifiers. Never encode meaning by color alone.
+- Every visible change animates through `VideoMotion`; nothing pops.

@@ -1,0 +1,152 @@
+{
+  "id": "library-reservation",
+  "title": "From request to reading",
+  "audience": "New library members",
+  "voice": "trevor",
+  "pronounce": { "Nora": "Nora" },
+  "chapters": [
+    { "id": "intro", "title": "Make the request" },
+    { "id": "pickup", "title": "Collect the book" }
+  ],
+  "subject": "reservation",
+  "cast": {
+    "reservation": {
+      "name": "Nora's request",
+      "label": "The Lantern Atlas",
+      "status": { "label": "Draft", "code": "draft" },
+      "evidence": ["One invented book"]
+    }
+  },
+  "beats": [
+    {
+      "id": "welcome",
+      "chapter": "intro",
+      "narration": ["Nora reserves an invented library book called The Lantern Atlas.", "Follow one request from a draft to a collected book."],
+      "storyboard": "Keep Nora's request fixed on the left. Introduce the fictional reservation lifecycle on the right.",
+      "shots": [
+        { "layout": "title", "title": "From request to reading", "subtitle": "One invented library reservation", "hero": false },
+        { "layout": "entities", "title": "Nora reserves a book", "at": { "sentence": 0, "phrase": "Nora" }, "items": [{ "id": "book", "name": "The Lantern Atlas", "detail": "An invented library book" }] }
+      ]
+    },
+    {
+      "id": "participants",
+      "chapter": "intro",
+      "narration": ["A member chooses a book from the library catalog.", "The request enters a queue, a copy returns, and staff prepare it."],
+      "storyboard": "Reveal the member and catalog, then replace them with a straight three-step pipeline linked to the case file.",
+      "shots": [
+        {
+          "layout": "entities", "title": "Who takes part?",
+          "items": [
+            { "id": "member", "name": "Member", "detail": "Chooses the book", "at": { "sentence": 0, "phrase": "member" } },
+            { "id": "catalog", "name": "Catalog", "detail": "Lists available titles", "at": { "sentence": 0, "phrase": "library catalog" } }
+          ]
+        },
+        {
+          "layout": "pipeline", "title": "The request moves forward", "at": { "sentence": 1 }, "from": "reservation",
+          "steps": [
+            { "id": "queue", "name": "Queue", "detail": "Save a place", "at": { "sentence": 1, "phrase": "queue" } },
+            { "id": "returns", "name": "Return", "detail": "A copy arrives", "at": { "sentence": 1, "phrase": "a copy returns" } },
+            { "id": "prepare", "name": "Prepare", "detail": "Set it aside", "at": { "sentence": 1, "phrase": "staff prepare it" } }
+          ],
+          "castUpdate": [{ "cast": "reservation", "at": { "sentence": 1 }, "status": { "label": "Waiting", "code": "waiting" }, "add": ["Place saved in queue"] }]
+        }
+      ]
+    },
+    {
+      "id": "status",
+      "chapter": "intro",
+      "narration": ["A request has three statuses: waiting, ready, and collected.", "Waiting means the library still needs a copy.", "Ready means staff have set that copy aside for Nora.", "Collected means the member has the book."],
+      "storyboard": "Build the three fixed status slots as each name is spoken. Reveal each rule at its explanation, then hold the full board.",
+      "shots": [
+        {
+          "layout": "board", "title": "Status tells the next action",
+          "options": [
+            { "id": "waiting", "label": "Waiting", "code": "waiting", "rule": "Wait for a copy", "at": { "sentence": 0, "phrase": "waiting" } },
+            { "id": "ready", "label": "Ready", "code": "ready", "rule": "Visit the pickup desk", "at": { "sentence": 0, "phrase": "ready" } },
+            { "id": "collected", "label": "Collected", "code": "collected", "rule": "Enjoy the book", "at": { "sentence": 0, "phrase": "collected" } }
+          ],
+          "highlights": [{ "option": "waiting", "at": { "sentence": 1 } }, { "option": "ready", "at": { "sentence": 2 } }, { "option": "collected", "at": { "sentence": 3 } }],
+          "castUpdate": [{ "cast": "reservation", "at": { "sentence": 2, "phrase": "Ready" }, "status": { "label": "Ready", "code": "ready" }, "remove": ["Place saved in queue"], "add": ["Copy set aside"] }]
+        }
+      ]
+    },
+    {
+      "id": "queue",
+      "chapter": "intro",
+      "narration": ["Earlier, this invented queue showed five members: Nora, Oren, Tavi, Nell, and Ivo, in that order.", "One copy is enough to fill her request."],
+      "storyboard": "Show five invented names in order, then replace the queue with a qualified one-copy stat.",
+      "shots": [
+        {
+          "layout": "ranked", "title": "A queue has an order", "cutoff": 5,
+          "items": [
+            { "id": "nora", "name": "Nora", "at": { "sentence": 0, "phrase": "Nora" } },
+            { "id": "oren", "name": "Oren", "at": { "sentence": 0, "phrase": "Oren" } },
+            { "id": "tavi", "name": "Tavi", "at": { "sentence": 0, "phrase": "Tavi" } },
+            { "id": "nell", "name": "Nell", "at": { "sentence": 0, "phrase": "Nell" } },
+            { "id": "ivo", "name": "Ivo", "at": { "sentence": 0, "phrase": "Ivo" } }
+          ]
+        },
+        { "layout": "stat", "title": "One request needs one copy", "at": { "sentence": 1 }, "value": "1", "label": "copy for Nora", "qualifier": "Invented reservation example" }
+      ]
+    },
+    {
+      "id": "rules",
+      "chapter": "pickup",
+      "narration": ["The ready request belongs to the pickup group within all library requests.", "In this example, pickup lasts two days and the loan lasts five days."],
+      "storyboard": "Place a reference to the subject inside nested regions. Then compare two fictional durations on one zero-based scale.",
+      "shots": [
+        { "layout": "regions", "title": "A ready request has a home", "cast": ["reservation"], "outer": { "name": "All requests" }, "inner": { "name": "Pickup group" }, "member": "reservation" },
+        {
+          "layout": "bars", "title": "Two different time windows", "at": { "sentence": 1 }, "subtitle": "Invented rules, not a real library policy", "max": 5, "unit": "days",
+          "rows": [
+            { "label": "Pickup", "value": 2, "display": "2 days", "at": { "sentence": 1, "phrase": "pickup lasts two days" } },
+            { "label": "Loan", "value": 5, "display": "5 days", "at": { "sentence": 1, "phrase": "the loan lasts five days" } }
+          ],
+          "ticks": [{ "value": 0, "label": "0" }, { "value": 2, "label": "2 days" }, { "value": 5, "label": "5 days" }]
+        }
+      ]
+    },
+    {
+      "id": "record",
+      "chapter": "pickup",
+      "narration": ["The desk reads a small record showing the book and its ready status.", "Staff match the pickup code before handing over the copy."],
+      "storyboard": "Show a short readable record. Highlight the matching code as the case file gains verification evidence.",
+      "shots": [
+        {
+          "layout": "code", "title": "Check the pickup record", "caption": "A fictional desk record",
+          "lines": [
+            { "text": "book: Lantern Atlas", "at": { "sentence": 0, "phrase": "book" } },
+            { "text": "status: ready", "at": { "sentence": 0, "phrase": "ready status" } },
+            { "text": "pickup: fern", "at": { "sentence": 1, "phrase": "pickup code" } }
+          ],
+          "highlight": { "line": 2, "at": { "sentence": 1, "phrase": "pickup code" } },
+          "castUpdate": [{ "cast": "reservation", "at": { "sentence": 1, "phrase": "match the pickup code" }, "add": ["Pickup code matched"] }]
+        }
+      ]
+    },
+    {
+      "id": "alternative",
+      "chapter": "pickup",
+      "narration": ["If another member wanted the same copy, two requests would compete.", "That is a hypothetical conflict, not a change to the real request."],
+      "storyboard": "Label the hypothetical explicitly and dim the unchanged real case file beside two competing requests.",
+      "shots": [
+        { "layout": "conflict", "title": "One copy cannot fill two requests", "hypothetical": "If another member requested the same copy", "first": { "name": "First request", "detail": "Needs one copy" }, "second": { "name": "Second request", "detail": "Needs the same copy" }, "label": "Competing requests" }
+      ]
+    },
+    {
+      "id": "complete",
+      "chapter": "pickup",
+      "narration": ["Nora collects the book, and the real request becomes collected.", "Ready meant come to the desk; collected means the handoff is complete."],
+      "storyboard": "Restore the undimmed subject, update its canonical final status, and compare before and after without changing identity.",
+      "shots": [
+        {
+          "layout": "compare", "title": "The handoff completes the request",
+          "left": { "title": "Before", "lines": ["Ready", "Copy held at desk"] },
+          "right": { "title": "After", "lines": ["Collected", "Copy with Nora"] },
+          "verdict": "Same request, new status",
+          "castUpdate": [{ "cast": "reservation", "at": { "sentence": 0, "phrase": "collects the book" }, "status": { "label": "Collected", "code": "collected" }, "remove": ["Copy set aside"], "add": ["Book handed to Nora"] }]
+        }
+      ]
+    }
+  ]
+}

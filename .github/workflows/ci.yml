@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    # Watch routing exercises macOS-only QuickTime handoff code with fake binaries.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install test prerequisites
+        run: |
+          brew install ffmpeg gitleaks
+          python3 -m pip install numpy==2.2.6
+      - name: Scan full history for secrets
+        run: gitleaks git --log-opts="--all"
+      - run: bun scripts/check.ts
+      - name: Test create-video
+        working-directory: skills/create-video/Tools
+        run: bun test

@@ -1,0 +1,14 @@
+{
+  "id": "starter",
+  "title": "One clear idea",
+  "audience": "Engineers",
+  "voice": "trevor",
+  "chapters": [{"id": "intro", "title": "The idea"}],
+  "beats": [{
+    "id": "a01",
+    "chapter": "intro",
+    "narration": ["Start with one clear idea."],
+    "storyboard": "One large claim.",
+    "shots": [{"layout": "title", "title": "One clear idea", "hero": true}]
+  }]
+}
