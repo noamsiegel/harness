@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /** Local HyperFrames compositions, measured Phonon narration and verified exports. */
-import { cp, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
+import { cp, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import { existsSync, openSync, closeSync, fstatSync, readSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { spawn } from "node:child_process";
@@ -469,6 +469,11 @@ async function watchExport(root: string, m: Manifest, flags: Record<string, stri
   scalar("watch", "opened", { player: "QuickTime Player", artifact: relative(root, file), ...details, review: "human audiovisual approval pending until the reviewer reports a verdict" });
 }
 async function cleanup(root: string, m: Manifest, flags: Record<string, string>) {
+  const shared = await lstat(join(root, ".cache/share.json")).then(() => true, (error: unknown) => {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") return false;
+    throw error;
+  });
+  if (shared) throw new VideoError("CLEANUP_SHARED", "this project was shared; the sharing tool that wrote the journal must clean it so remote revisions are cleaned too", 1);
   const removals = await localRemovals(root, m.id);
   console.log(renderAxiRows({ label: flags["dry-run"] ? "would remove" : "cleanup plan", rows: removals }));
   let freedBytes = 0;

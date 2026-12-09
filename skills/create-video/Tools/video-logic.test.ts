@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { auditProject } from "./lint.ts";
 import { projectPronunciations, pronunciationSignature } from "./pronounce.ts";
 import { verifyFrames } from "./create-video.ts";
+import { localRemovals } from "./cleanup.ts";
 
 import { screenRetime, VideoError } from "./video-logic.ts";
 import { isHowToShot, longSentences } from "./video-logic.ts";
@@ -307,6 +308,27 @@ test("cleanup refuses a sharing journal without removing local versions", async 
       expect(result.stdout).toContain("sharing tool that wrote the journal");
       expect(await readFile(snapshot, "utf8")).toBe("snap");
     }
+    await rm(join(dir, ".cache/share.json"));
+    await symlink(join(dir, "missing-journal.json"), join(dir, ".cache/share.json"));
+    const dangling = await invoke(["--project", dir, "cleanup"]);
+    expect(dangling.code).toBe(1); expect(dangling.stdout).toContain("CLEANUP_SHARED");
+    expect(await readFile(snapshot, "utf8")).toBe("snap");
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test("local cleanup planner includes shared projects without changing their journal", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "create-video-cleanup-plan-"));
+  try {
+    await mkdir(join(dir, ".cache/export"), { recursive: true }); await mkdir(join(dir, "dist"));
+    const snapshot = join(dir, ".cache/video.pre-edit.json"), intermediate = join(dir, ".cache/export/mixed.wav"), journal = join(dir, ".cache/share.json");
+    await writeFile(snapshot, "snap"); await writeFile(intermediate, "audio"); await writeFile(journal, "{}");
+    await writeFile(join(dir, "dist/demo-drive.mp4"), "current cut");
+    expect(await localRemovals(dir, "demo")).toEqual([
+      { kind: "local snapshot", target: snapshot, bytes: 4 },
+      { kind: "export intermediate", target: intermediate, bytes: 5 },
+    ]);
+    expect(await readFile(journal, "utf8")).toBe("{}");
+    expect(await readFile(snapshot, "utf8")).toBe("snap");
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 

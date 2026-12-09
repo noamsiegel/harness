@@ -10,11 +10,10 @@ async function info(path: string) {
   }
 }
 
-/** Plan disposable local files only, refusing projects managed by a sharing tool. */
+/** Plan disposable local files; callers own sharing-journal policy. */
 export async function localRemovals(root: string, id: string): Promise<{ kind: string; target: string; bytes: number }[]> {
   const cache = join(root, ".cache"), cacheInfo = await info(cache);
   if (cacheInfo && (!cacheInfo.isDirectory() || await realpath(cache) !== join(await realpath(root), ".cache"))) throw new VideoError("CLEANUP_UNSAFE_PATH", "project cache is a symlink or not a directory; refusing cleanup", 1);
-  if (await info(join(cache, "share.json"))) throw new VideoError("CLEANUP_SHARED", "this project was shared; the sharing tool that wrote the journal must clean it so remote revisions are cleaned too", 1);
   const dist = join(root, "dist"), distInfo = await info(dist);
   let exported = false;
   if (distInfo?.isDirectory()) for (const entry of await readdir(dist, { withFileTypes: true })) {
