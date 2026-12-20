@@ -24,6 +24,24 @@
       ]
     },
     {
+      "name": "create-cli",
+      "source": "./",
+      "strict": false,
+      "description": "Build or extend TypeScript CLIs with Bun, machine-readable output and focused tests.",
+      "skills": [
+        "./skills/create-cli"
+      ]
+    },
+    {
+      "name": "create-skill",
+      "source": "./",
+      "strict": false,
+      "description": "Create, update and validate self-contained Agent Skills.",
+      "skills": [
+        "./skills/create-skill"
+      ]
+    },
+    {
       "name": "create-video",
       "source": "./",
       "strict": false,
@@ -33,12 +51,48 @@
       ]
     },
     {
+      "name": "delegate-task",
+      "source": "./",
+      "strict": false,
+      "description": "Write and review bounded task briefs with acceptance checks for subagents or teammates.",
+      "skills": [
+        "./skills/delegate-task"
+      ]
+    },
+    {
+      "name": "diagnose-bug",
+      "source": "./",
+      "strict": false,
+      "description": "Find and fix the root of a bug, incident, regression or data problem, with prevention and a measured check.",
+      "skills": [
+        "./skills/diagnose-bug"
+      ]
+    },
+    {
+      "name": "improve-codebase-architecture",
+      "source": "./",
+      "strict": false,
+      "description": "Find deepening opportunities in module interfaces, locality and testability, and present a visual review.",
+      "skills": [
+        "./skills/improve-codebase-architecture"
+      ]
+    },
+    {
       "name": "improve-codebase-documentation",
       "source": "./",
       "strict": false,
       "description": "Audit, consolidate and rewrite codebase documentation against live source.",
       "skills": [
         "./skills/improve-codebase-documentation"
+      ]
+    },
+    {
+      "name": "plain-writing",
+      "source": "./",
+      "strict": false,
+      "description": "Write or edit brief, plain prose without filler or AI writing tells.",
+      "skills": [
+        "./skills/plain-writing"
       ]
     },
     {
@@ -60,12 +114,30 @@
       ]
     },
     {
-      "name": "sentry-issue-review",
+      "name": "session-closeout",
       "source": "./",
       "strict": false,
-      "description": "Triage Sentry issues and trace them to root-cause fixes.",
+      "description": "Check whether a coding session is safe to end: uncommitted work, worktrees, jobs, follow-ups.",
       "skills": [
-        "./skills/sentry-issue-review"
+        "./skills/session-closeout"
+      ]
+    },
+    {
+      "name": "ship-change",
+      "source": "./",
+      "strict": false,
+      "description": "Ship a scoped change from a worktree through local CI guards, scoped commit, push and trunk verification.",
+      "skills": [
+        "./skills/ship-change"
+      ]
+    },
+    {
+      "name": "triage-production-issues",
+      "source": "./",
+      "strict": false,
+      "description": "Triage production issues from Sentry, Logfire or Cloudflare Workers Observability to root-cause fixes.",
+      "skills": [
+        "./skills/triage-production-issues"
       ]
     }
   ]

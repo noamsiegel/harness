@@ -6,11 +6,19 @@ Reusable agent skills by Noam Siegel. Each skill is self-contained under `skills
 | --- | --- | --- |
 | [context-engineering](skills/context-engineering/SKILL.md) | Reduce the code and prompt context an agent has to read. | None |
 | [create-artifact](skills/create-artifact/SKILL.md) | Author review forms and sandboxed HTML/JS document pages, with a local development stack. | [Tools and setup](skills/create-artifact/Tools/README.md) |
+| [create-cli](skills/create-cli/SKILL.md) | Build or extend TypeScript CLIs with Bun, machine-readable output and focused tests. Adapted from Daniel Miessler's PAI CreateCLI. | None |
+| [create-skill](skills/create-skill/SKILL.md) | Create, update and validate self-contained Agent Skills. Adapted from Daniel Miessler's PAI CreateSkill. | None |
 | [create-video](skills/create-video/SKILL.md) | Script, narrate, animate and export local explainers with HyperFrames and Phonon. | [Tools and setup](skills/create-video/Tools/README.md) |
+| [delegate-task](skills/delegate-task/SKILL.md) | Write and review bounded task briefs with acceptance checks for subagents or teammates. | None |
+| [diagnose-bug](skills/diagnose-bug/SKILL.md) | Find and fix the root of a bug, incident, regression or data problem, with prevention and a measured check. | None |
+| [improve-codebase-architecture](skills/improve-codebase-architecture/SKILL.md) | Find deepening opportunities in module interfaces, locality and testability, and present a visual review. Adapted from Matt Pocock's skill. | None |
 | [improve-codebase-documentation](skills/improve-codebase-documentation/SKILL.md) | Audit, consolidate and rewrite codebase documentation against live source. | None |
+| [plain-writing](skills/plain-writing/SKILL.md) | Write or edit brief, plain prose without filler or AI writing tells. Adapted from Mobbin's plain-writing. | None |
 | [presentations](skills/presentations/SKILL.md) | Build evidence-grounded talk decks, timed scripts and Q&A backups as offline HTML. | [Tools and setup](skills/presentations/Tools/README.md) |
 | [publish](skills/publish/SKILL.md) | Publish files and video exports to Google Drive, static pages to Cloudflare Pages, and the create-artifact app to Cloudflare, with dry-run approval and URL-preserving replacement. | [Tools and setup](skills/publish/Tools/README.md) |
-| [sentry-issue-review](skills/sentry-issue-review/SKILL.md) | Triage Sentry issues and trace them to root-cause fixes. | Authorized Sentry access |
+| [session-closeout](skills/session-closeout/SKILL.md) | Check whether a coding session is safe to end: uncommitted work, worktrees, jobs, follow-ups. | None |
+| [ship-change](skills/ship-change/SKILL.md) | Ship a scoped change from a worktree through local CI guards, scoped commit, push and trunk verification. | None |
+| [triage-production-issues](skills/triage-production-issues/SKILL.md) | Triage production issues from Sentry, Logfire or Cloudflare Workers Observability to root-cause fixes. | Access to the issue source |
 
 [Engineering rules](rules/README.md): portable `AGENTS.md`-style rules with copies for Claude Code, Gemini CLI, Cursor, Cline, GitHub Copilot and Windsurf. Installing a skill does not install them.
 
@@ -22,7 +30,6 @@ Third-party skills I use alongside these. Install them from their upstream repos
 | --- | --- | --- |
 | `mobbin-*` (UI references from Mobbin) | [mobbin/skills](https://github.com/mobbin/skills) | `npx skills add mobbin/skills` |
 | impeccable (design vocabulary, critique and audit) | [pbakaus/impeccable](https://github.com/pbakaus/impeccable) | `npx impeccable install` |
-| improve-codebase-architecture | [mattpocock/skills](https://github.com/mattpocock/skills) | `npx skills add mattpocock/skills --skill improve-codebase-architecture` |
 | diagram-design | [cathrynlavery/diagram-design](https://github.com/cathrynlavery/diagram-design) | `npx skills add cathrynlavery/diagram-design` |
 
 ## Install
