@@ -13,6 +13,13 @@
       "skills": ["./skills/bug-to-root-fix"]
     },
     {
+      "name": "pr-feedback-to-merge",
+      "source": "./",
+      "strict": false,
+      "description": "Take authored PR feedback through comment inventory, technical fixes, in-thread replies, re-review and exact-head merge.",
+      "skills": ["./skills/pr-feedback-to-merge"]
+    },
+    {
       "name": "create-agent",
       "source": "./",
       "strict": false,

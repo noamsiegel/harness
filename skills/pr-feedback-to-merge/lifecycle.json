@@ -1,0 +1,90 @@
+{
+  "name": "pr-feedback-to-merge",
+  "stages": [
+    {
+      "name": "intake",
+      "evidence": {
+        "title": "text"
+      }
+    },
+    {
+      "name": "inventoried",
+      "evidence": {
+        "head": "oid",
+        "pr_url": "https-url",
+        "inline_threads": "text",
+        "review_bodies": "text",
+        "conversation_comments": "text",
+        "bot_findings": "text",
+        "unanswered_threads": "text",
+        "needs_author": "text"
+      }
+    },
+    {
+      "name": "classified",
+      "evidence": {
+        "technical": "text",
+        "product_scope": "text",
+        "disagreement": "text",
+        "decisions": "text",
+        "open_decisions": "empty-array"
+      }
+    },
+    {
+      "name": "fixed",
+      "evidence": {
+        "change": "text",
+        "prevention": "text"
+      }
+    },
+    {
+      "name": "replied",
+      "evidence": {
+        "replies": "text",
+        "decisions": "text"
+      }
+    },
+    {
+      "name": "verified",
+      "evidence": {
+        "head": "oid",
+        "commands_results": "commands-results",
+        "end_to_end": "text"
+      }
+    },
+    {
+      "name": "reviewing",
+      "evidence": {
+        "head": "oid",
+        "review_inventory": "text"
+      }
+    },
+    {
+      "name": "merge-ready",
+      "evidence": {
+        "head": "oid",
+        "ready_to_merge": "same-head"
+      }
+    },
+    {
+      "name": "merged",
+      "evidence": {
+        "head": "oid",
+        "merge_commit": "oid",
+        "deploy_triggered": "boolean"
+      },
+      "complete_when": {
+        "key": "deploy_triggered",
+        "equals": false
+      }
+    },
+    {
+      "name": "deployed",
+      "evidence": {
+        "deployment": "text",
+        "health": "text",
+        "rollback": "text"
+      }
+    }
+  ]
+}

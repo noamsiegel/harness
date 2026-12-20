@@ -17,6 +17,7 @@ Reusable agent skills by Noam Siegel, plus portable engineering rules and bot de
 | [improve-codebase-architecture](skills/improve-codebase-architecture/SKILL.md) | Find deepening opportunities in module interfaces, locality and testability, and present a visual review. Adapted from Matt Pocock's skill. | None |
 | [improve-codebase-documentation](skills/improve-codebase-documentation/SKILL.md) | Audit, consolidate and rewrite codebase documentation against live source. | None |
 | [plain-writing](skills/plain-writing/SKILL.md) | Write or edit brief, plain prose without filler or AI writing tells. Adapted from Mobbin's plain-writing. | None |
+| [pr-feedback-to-merge](skills/pr-feedback-to-merge/SKILL.md) | Inventory review comments on an authored PR, fix technical findings, settle decisions, reply in-thread and shepherd the exact head to merge. | Bun and Git |
 | [publish](skills/publish/SKILL.md) | Publish files and video exports to Google Drive, static pages to Cloudflare Pages, and the create-artifact app to Cloudflare, with dry-run approval and URL-preserving replacement. | [Tools and setup](skills/publish/Tools/README.md) |
 | [reduce-context](skills/reduce-context/SKILL.md) | Reduce the code and prompt context an agent has to read. | None |
 | [session-closeout](skills/session-closeout/SKILL.md) | Check whether a coding session is safe to end: uncommitted work, worktrees, jobs, follow-ups. | None |
@@ -90,7 +91,7 @@ bun scripts/check.ts
 bun scripts/check-rules.ts
 bun scripts/check-copies.ts
 bun test ./scripts
-bun test shared skills/idea-to-merge/Tools skills/bug-to-root-fix/Tools
+bun test shared skills/idea-to-merge/Tools skills/bug-to-root-fix/Tools skills/pr-feedback-to-merge/Tools
 cd skills/create-video/Tools && bun test
 ```
 
