@@ -43,7 +43,9 @@
       "strict": false,
       "description": "Define bots and project agents in a portable BOT.md: mission, triggers, skills, escalation, feedback loop and memory contract.",
       "skills": [
-        "./skills/create-agent"
+        "./skills/create-agent",
+        "./skills/create-skill",
+        "./skills/improve-codebase-documentation"
       ]
     },
     {
@@ -79,7 +81,8 @@
       "strict": false,
       "description": "Create, update and validate self-contained Agent Skills.",
       "skills": [
-        "./skills/create-skill"
+        "./skills/create-skill",
+        "./skills/improve-codebase-documentation"
       ]
     },
     {

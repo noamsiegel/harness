@@ -2,9 +2,13 @@
 name: create-agent
 description: Create a portable Bot or Project definition with triggers, skills, approval boundaries, bounded local memory and a measurable improvement loop. Use when creating an agent, defining a recurring bot, starting a finite project agent, or asking a session to become an existing bot.
 license: MIT
+metadata:
+  requires-skills: "create-skill"
 ---
 
 # Create an agent
+
+If local/instructions.md exists beside this file, read it before acting; it holds this installation's private rules.
 
 Publish intent once. Keep runtime configuration and live memory local.
 

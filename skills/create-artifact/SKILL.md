@@ -7,6 +7,8 @@ compatibility: "Bun 1.4+, Node.js 22.12+ and a supported Cloudflare Wrangler/Vit
 
 # Create artifact
 
+If local/instructions.md exists beside this file, read it before acting; it holds this installation's private rules.
+
 Build and review locally, then operate an explicitly named deployed page through the same CLI. A separate publisher deploys infrastructure; this skill does not change cloud resources or distribute links.
 
 ## Progressive load

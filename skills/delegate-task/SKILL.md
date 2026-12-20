@@ -6,6 +6,8 @@ license: MIT
 
 # Delegate a task
 
+If local/instructions.md exists beside this file, read it before acting; it holds this installation's private rules.
+
 Give one worker a complete outcome and a way to prove it.
 
 ## Use

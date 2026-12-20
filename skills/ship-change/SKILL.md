@@ -6,6 +6,8 @@ license: MIT
 
 # Ship a change
 
+If local/instructions.md exists beside this file, read it before acting; it holds this installation's private rules.
+
 Keep authorship, tested code, pushed code, and shipped behavior aligned.
 
 ## Start

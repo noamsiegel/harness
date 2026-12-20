@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "type": "module",
+  "omp": {
+    "extensions": ["./hooks/read-gate/omp.ts"]
+  }
+}

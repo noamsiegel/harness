@@ -2,11 +2,15 @@
 name: create-skill
 description: Create, update, validate and maintain self-contained Agent Skills using the Agent Skills specification and repository contribution rules. Use for skill authoring, trigger descriptions, progressive disclosure, bundled resources, skill validation, or evidence-based refinement, merge and retirement reviews.
 license: MIT
+metadata:
+  requires-skills: "improve-codebase-documentation"
 ---
 
 # Create a skill
 
 Turn a repeatable task into a small, usable skill. Follow the [Agent Skills specification](https://agentskills.io/specification) and the target repository's contribution rules. Read its existing `CONTRIBUTING.md` before editing; do not invent a separate canonical layout or private runtime policy.
+
+If local/instructions.md exists beside this file, read it before acting; it holds this installation's private rules.
 
 ## 1. Establish the task
 
@@ -60,11 +64,10 @@ Do not add arbitrary top-level keys. Describe both what the skill does and when 
 
 ## 4. Write instructions and progressive disclosure
 
+Read the [progressive-disclosure contract](references/disclosure.md) before structuring instructions, dependencies, private additions or required-read gates.
+
 - Put the entry point, decision order, hard safety rules, and result format in `SKILL.md`.
 - Keep the entry point under 500 lines and normally under the specification's recommended 5000 tokens. Split by task when detail starts obscuring the route, not to hit an arbitrary file count.
-- Link supporting files directly from `SKILL.md`, using relative paths that stay inside the skill folder. Avoid deep chains of references.
-- Load only the reference needed for the current step. Do not tell agents to read an entire directory by default.
-- Keep each durable rule in one owner file. Workflows give order and link to that rule rather than copying it.
 - Give concrete inputs, expected outputs, error handling, and a documented fallback when a tool is optional. Do not turn unavailable tools into fabricated results.
 - Use host-neutral approvals: the host's approval prompt or an explicit chat reply. Identify the target and consequence before irreversible or externally visible actions.
 - If fresh isolated subagents are available, give each a bounded brief and acceptance check. Otherwise document the equivalent inline sequence; never require a particular model or host-specific delegation tool.

@@ -7,6 +7,8 @@ compatibility: "Bun for building; Python 3, uv/uvx and Playwright 1.58.0 Chromiu
 
 # create-presentation
 
+If local/instructions.md exists beside this file, read it before acting; it holds this installation's private rules.
+
 Turn a presenter's story into a rehearsable, source-grounded deck.
 
 ## Progressive Load

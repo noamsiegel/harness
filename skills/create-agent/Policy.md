@@ -8,11 +8,13 @@ Before adding a definition, search existing agents and skills. Reuse the closest
 
 ## Author a definition
 
+Follow the [progressive-disclosure contract](../create-skill/references/disclosure.md) for ownership, reference loading and bounded briefs.
+
 1. Name the mission, scope, excluded responsibilities and actor who can approve changes.
 2. Copy the matching template and replace its example with real, public-safe instructions. Require `format: 1`; unsupported versions fail closed. Follow the [format](references/bot-format.md).
-3. Reference existing public skills by name. For third-party skills, set `external: true` and an HTTPS source URL. Read the installed skill before using it; a reference does not install it.
+3. Reference existing public skills by name. For third-party skills, set `external: true` and an HTTPS source URL.
 4. Declare cron plus timezone, or event source plus exact-match filters. Define the event selectors in the adapter, not a command embedded in the payload. Keep actual accounts, recipients and credentials in local configuration.
-5. Give each routine an input producer, a bounded action, an observable pass check and an escalation path. Optionally summarize routines as nonempty one-line strings in frontmatter. Aim under about 400 frontmatter tokens; keep details in the body, fetched before action even when a loader injects frontmatter only. For a Project, state what ends work and disables its triggers.
+5. Give each routine an input producer, a bounded action, an observable pass check and an escalation path. Optionally summarize routines as nonempty one-line strings in frontmatter. For a Project, state what ends work and disables its triggers.
 6. Fill the five feedback fields and the memory contract before activation. With no metric producer, the first change creates a measurement; do not invent a baseline.
 7. Validate the definition, resolve its Markdown links and read the listed skills. In this repository run `bun scripts/check.ts` after staging the intended files. Outside it, check the schema and required sections directly.
 8. Demonstrate a read-only wake, a filtered-out event, a denied action and a subsequent memory read. Report any unavailable host capability as unverified. Obtain approval before enabling schedules, connecting event subscriptions, creating cost or changing infrastructure.

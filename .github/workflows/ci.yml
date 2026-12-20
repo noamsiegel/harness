@@ -37,6 +37,8 @@ jobs:
       - run: bun test ./scripts
       - name: Test skill maintenance
         run: bun test skills/create-skill/scripts
+      - name: Test read gates
+        run: bun test hooks/read-gate
       - name: Test create-video
         working-directory: skills/create-video/Tools
         run: bun test

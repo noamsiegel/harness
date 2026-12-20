@@ -6,6 +6,8 @@ license: MIT
 
 # Plain writing
 
+If local/instructions.md exists beside this file, read it before acting; it holds this installation's private rules.
+
 Make the answer easier to read without making it less true.
 
 ## Use

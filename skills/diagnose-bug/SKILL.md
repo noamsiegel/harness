@@ -6,6 +6,8 @@ license: MIT
 
 # Diagnose a bug
 
+If local/instructions.md exists beside this file, read it before acting; it holds this installation's private rules.
+
 Turn a symptom into a broken invariant, a root fix, and a measured result.
 
 ## Start

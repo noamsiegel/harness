@@ -7,6 +7,8 @@ compatibility: Requires authorized access to the selected source through its API
 
 # Triage production issues
 
+If local/instructions.md exists beside this file, read it before acting; it holds this installation's private rules.
+
 Return root cause, code fix path, verification, and issue-state recommendation. Keep triage read-only until the user approves exact external actions after seeing the findings.
 
 ## Load and route

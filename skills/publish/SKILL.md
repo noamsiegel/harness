@@ -7,6 +7,8 @@ compatibility: "Bun 1.3+, authenticated gws for Drive metadata and GOOGLE_WORKSP
 
 # publish
 
+If local/instructions.md exists beside this file, read it before acting; it holds this installation's private rules.
+
 Read [Tools/README.md](Tools/README.md) before running `bun Tools/publish.ts`. Each verb supports `--help`. Author and review content in its authoring skill first; publishing never renders a video or approves a design.
 
 ## Gates

@@ -60,6 +60,8 @@ Lifecycle skills take one piece of work from start to merged and verified, recor
 
 Use one method per skill to avoid duplicate installs.
 
+The plugin bundles required-read enforcement for OMP, Claude Code and Codex; Skills CLI installs contain instructions only. The hooks require Bun on PATH. Read the [disclosure and gate contract](skills/create-skill/references/disclosure.md#coverage-and-measurement) for scope, receipt proof and coverage limits.
+
 <details><summary>Claude Code</summary>
 
 Run inside Claude Code:
@@ -91,7 +93,7 @@ omp plugin marketplace add noamsiegel/skills
 omp plugin install harness@noamsiegel-skills
 ```
 
-Start a new session after installing, or run `/reload keep` in the TUI. Per-skill entries remain available; OMP also loads the rules from those root-source plugins. Claude Code and Codex can use `harness@noamsiegel-skills` for all skills, but need their rules [installed separately](rules/README.md).
+Start a new session after installing; `/reload keep` does not activate new extension modules. Per-skill entries remain available; OMP also loads the rules from those root-source plugins. Claude Code and Codex can use `harness@noamsiegel-skills` for all skills, but need their rules [installed separately](rules/README.md).
 
 </details>
 

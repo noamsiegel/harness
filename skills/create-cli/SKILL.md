@@ -7,6 +7,8 @@ compatibility: Requires Bun and TypeScript support in the target project.
 
 # Create a CLI
 
+If local/instructions.md exists beside this file, read it before acting; it holds this installation's private rules.
+
 Write the smallest CLI that satisfies the real commands and callers. Preserve an existing project's conventions before introducing new ones.
 
 ## 1. Find the existing contract

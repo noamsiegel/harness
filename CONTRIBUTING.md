@@ -1,5 +1,7 @@
 # Contributing
 
+Follow the [progressive-disclosure contract](skills/create-skill/references/disclosure.md): one owner per fact, pointers elsewhere and safety before action.
+
 Add one self-contained folder under `skills/<name>/`:
 
 ```text
@@ -41,6 +43,7 @@ bun scripts/check.ts
 bun scripts/check-rules.ts
 bun scripts/check-copies.ts
 bun test ./scripts
+bun test hooks/read-gate
 bun test shared skills/idea-to-merge/Tools skills/bug-to-root-fix/Tools skills/pr-feedback-to-merge/Tools
 cd skills/create-video/Tools && bun test
 ```

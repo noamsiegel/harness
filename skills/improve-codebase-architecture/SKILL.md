@@ -6,6 +6,8 @@ license: MIT
 
 # Improve codebase architecture
 
+If local/instructions.md exists beside this file, read it before acting; it holds this installation's private rules.
+
 Surface architectural friction and propose deepening opportunities: refactors that put useful behavior behind a smaller interface. Aim for testability and easier navigation, not a larger abstraction count.
 
 Credits: Adapted from Matt Pocock's [skills repository at 7739eae](https://github.com/mattpocock/skills/tree/7739eaed7f8f3915437a8def198a6d0d7206dbc7/skills/engineering/improve-codebase-architecture), including related design and domain-modeling guidance. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for provenance and the upstream MIT license.

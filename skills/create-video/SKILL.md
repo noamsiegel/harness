@@ -7,6 +7,8 @@ compatibility: "Requires Bun (CI: 1.4.5), Node.js 22, FFmpeg/FFprobe, Python 3.1
 
 # create-video
 
+If local/instructions.md exists beside this file, read it before acting; it holds this installation's private rules.
+
 Teach one audience from producing sources with original diagrams and synthetic examples.
 
 Rendering contracts follow [HyperFrames by HeyGen and its contributors, v0.9.96](https://github.com/heygen-com/hyperframes/tree/230e5cd5a64ef9ec250105edf1c3df27ac98b0c8) (Apache-2.0). The narration, teaching workflow and review tooling are original to this project. Bundled GSAP and Geist assets retain their separate licenses; see THIRD_PARTY_NOTICES.md.

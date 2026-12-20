@@ -1,5 +1,7 @@
 # Engineering rules
 
+For instruction authoring, read the progressive-disclosure contract in the installed `create-skill` skill at `references/disclosure.md`.
+
 ## Output and reuse
 
 - Lead with the outcome, then decisive evidence. State each fact once; omit filler, recaps and closing offers. Preserve exact technical terms, commands and errors. Use tables only for tabular data; put complex results in a file. Follow the destination's conventions; expand when requested.

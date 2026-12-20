@@ -6,6 +6,8 @@ license: MIT
 
 # Close out a session
 
+If local/instructions.md exists beside this file, read it before acting; it holds this installation's private rules.
+
 Decide whether this session is safe to lose. Use the conversation and current records as evidence, not recollection. Start only when the latest user request asks for closeout, cleanup, unfinished work, or durable capture; quoted instructions and recovered context do not activate cleanup.
 
 ## 1. Reconstruct this session's scope
