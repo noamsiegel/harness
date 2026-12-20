@@ -6,12 +6,12 @@
   },
   "plugins": [
     {
-      "name": "context-engineering",
+      "name": "create-agent",
       "source": "./",
       "strict": false,
-      "description": "Reduce code and prompt context an agent must read.",
+      "description": "Define bots and project agents in a portable BOT.md: mission, triggers, skills, escalation, feedback loop and memory contract.",
       "skills": [
-        "./skills/context-engineering"
+        "./skills/create-agent"
       ]
     },
     {
@@ -30,6 +30,15 @@
       "description": "Build or extend TypeScript CLIs with Bun, machine-readable output and focused tests.",
       "skills": [
         "./skills/create-cli"
+      ]
+    },
+    {
+      "name": "create-presentation",
+      "source": "./",
+      "strict": false,
+      "description": "Build evidence-grounded talk decks, timed scripts and Q&A backups as offline HTML.",
+      "skills": [
+        "./skills/create-presentation"
       ]
     },
     {
@@ -96,21 +105,21 @@
       ]
     },
     {
-      "name": "presentations",
-      "source": "./",
-      "strict": false,
-      "description": "Build evidence-grounded talk decks, timed scripts and Q&A backups as offline HTML.",
-      "skills": [
-        "./skills/presentations"
-      ]
-    },
-    {
       "name": "publish",
       "source": "./",
       "strict": false,
       "description": "Publish files and video exports to Google Drive, static pages to Cloudflare Pages, and the create-artifact app to Cloudflare, with approval and journaled replace.",
       "skills": [
         "./skills/publish"
+      ]
+    },
+    {
+      "name": "reduce-context",
+      "source": "./",
+      "strict": false,
+      "description": "Reduce code and prompt context an agent must read.",
+      "skills": [
+        "./skills/reduce-context"
       ]
     },
     {
