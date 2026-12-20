@@ -33,6 +33,7 @@ jobs:
         run: gitleaks git --log-opts="--all"
       - run: bun scripts/check.ts
       - run: bun scripts/check-rules.ts
+      - run: bun scripts/check-copies.ts
       - run: bun test ./scripts
       - name: Test create-video
         working-directory: skills/create-video/Tools

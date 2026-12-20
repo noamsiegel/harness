@@ -75,6 +75,7 @@ For Codex, use `$HOME/.codex/skills` instead. For another harness, use its docum
 ```sh
 bun scripts/check.ts
 bun scripts/check-rules.ts
+bun scripts/check-copies.ts
 bun test ./scripts
 cd skills/create-video/Tools && bun test
 ```
