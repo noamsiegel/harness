@@ -232,11 +232,39 @@ For how-to videos, export also derives `dist/<id>-cheatsheet.pdf`, `dist/<id>-ch
 
 The PDF is one light A4/Letter page using the kit's bundled Geist fonts. Export prints it headlessly with the project's HyperFrames Chrome or Playwright Chromium and refuses content that overflows one page; shorten rows and re-export rather than reducing type to fit. Inspect the page's PNG for legibility and clipping before handoff. The Markdown is a text companion. All outputs remain local.
 
-`watch [--profile NAME] [--player page|quicktime]` prepares a verified export for human review. The default `page` writes `dist/<id>-<profile>-review.html`: one self-contained local file (no network, no upload) that plays the MP4 beside it with the export's captions, shows the chapter track with beat ticks, and names the beat, chapter, sentence and storyboard note at the playhead. The reviewer pauses and presses `M` (or the button) to mark a moment, types a note, and copies one plain-text instruction whose rows read `n. m:ss.s - beat <id> (chapter "<title>"), sentence <n>: "<text>"` plus the note, so each maps straight back to a `video.json` beat and narration entry. Keys: Space play or pause, M mark, arrows 5 s, `,`/`.` one frame. Marks persist in the browser's local storage keyed by the export's SHA-256, so they survive a reload and never carry into a new cut. Its beats and sentences come from `timeline.json`, which must still match the provenance `timeline_sha256` (otherwise `EXPORT_UNVERIFIED`, re-export). Adapted from ffmpeg-skill's review page.
+`watch [--profile NAME] [--player page|quicktime]` prepares a verified export for human review. The default writes `dist/<id>-<profile>-review.html` beside the MP4, with captions, chapter track, beat ticks, storyboard text and exact beat/sentence/time labels from the export's verified timeline. Pause and press `M`, then type a note. Each mark has a stable visible ID (`N1`, etc.). Local watch also starts a server bound only to `127.0.0.1` on an ephemeral port and prints its URL. **Send unsent marks** atomically queues one batch under `<project>/.review/outbox/`; it does not upload, grant approval or prove an agent read it. The page shows Unsent/Queued counts. Failed sends and reloads retain drafts and the original batch UUID for safe retry, including an acknowledgement lost after persistence. Pending retries are immutable until acknowledged. Keep the same tab/URL while reviewing: browser storage is scoped to that local origin and the export SHA-256. Keys: Space play/pause, M mark, arrows 5 s, `,`/`.` one frame. Copy instruction remains the offline/remote fallback. Adapted from ffmpeg-skill's review page.
 
-Automatic playback is a macOS convenience: `watch` opens the page in the default browser, or `--player quicktime` opens the MP4 in QuickTime Player. Optional `watchHosts: ["review-laptop", "review-desktop"]` in `${XDG_CONFIG_HOME:-~/.config}/create-video/config.json` lists SSH aliases: when the local Mac has been idle for at least 300 seconds (or its idle reading is unavailable), watch queries those hosts with noninteractive SSH, picks the lowest idle under 300 seconds, rsyncs the verified MP4 (and the review page) to `~/Movies/create-video/` there, and opens the page (or QuickTime) there. The report names the host and remote path. An active local Mac or missing/empty `watchHosts` keeps local playback; if no remote is active, it falls back locally and reports each host's idle or unreachability.
+Declare round changes in project `review-changes.json` after export:
 
-On other platforms, `watch` still writes the review page and prints its absolute path, the absolute MP4 path and a manual-review instruction without launching a player or probing SSH hosts. With `--player quicktime` it prints only the MP4 handoff. Export plus explicit manual audiovisual review is a valid handoff on any platform: the reviewer opens the exported MP4 or review page themselves and reports a verdict through the host's approval prompt or an explicit chat reply. Missing exports are refused with the required export command, and so is an MP4 whose provenance lacks a passing `frame_check` and `content_scan` for its exact SHA-256 (`EXPORT_UNVERIFIED`), before any copy. Opening is not approval. The reviewer must watch and listen, checking source accuracy, privacy, legibility, motion, pronunciation and captions. Uploads are always a separate explicit action.
+```json
+{
+  "export": "<current MP4 SHA-256>",
+  "previousExport": "<previous reviewed MP4 SHA-256>",
+  "changes": [
+    {"beat": "intro", "sentence": 2, "summary": "Clarify the opening claim"},
+    {"beat": "recap", "summary": "Replace the closing diagram"}
+  ]
+}
+```
+
+Use actual 64-character export hashes; sentence numbers are 1-based, or omit `sentence` for the beat start. The author owns this explicit registry. **Previous change / Next change** cycles through declarations and seeks to the exact beat/sentence. The page says author-declared, not a computed or rendered diff. Missing registry means changes unknown; stale hashes, unknown beats/sentences and duplicate targets are refused. Removing a beat has no seekable current target: declare the replacement beat and describe the removal in its summary.
+
+Consume feedback with the harness-neutral outbox CLI:
+
+```sh
+create-video review take
+# If delivery failed:
+create-video review restore <batch-uuid>
+# After taking and addressing every note:
+create-video review done <batch-uuid> --item N1=applied --item 'N2=needs-evidence:Listen to the revised hold'
+create-video review status
+```
+
+`take` atomically renames the oldest bounded batch from `outbox/` to `taken/` and prints it. Restore after failed delivery; retrying Send deduplicates IDs already in `outbox/`, `taken/` or `done/`. `done` records each ID as `applied`, `declined` or `needs-evidence`, with an optional `:reason`. `status` lists pending/taken batches and submitted items lacking dispositions, exiting nonzero while incomplete. Batches retain the export SHA and each mark's exact beat, sentence (or null for a hold) and time. `.review/` is the integration point for optional harness adapters, not an automatic delivery claim; it is gitignored in new projects. Add it to existing projects' ignores too. The loopback server serves only this review page and MP4, accepts same-origin JSON for its exact export, and stops after 30 minutes without tab heartbeats or activity. Rerun watch if needed; an offline file still offers copy.
+
+Automatic playback is a macOS convenience: `watch` opens its loopback URL in the default browser; `--player quicktime` opens the MP4 instead without a server. Optional `watchHosts: ["review-laptop", "review-desktop"]` in `${XDG_CONFIG_HOME:-~/.config}/create-video/config.json` lists SSH aliases. When the local Mac is idle, watch may copy the verified MP4 and offline review page to an active configured Mac and open them there. Remote copies use copy instruction only; they never expose the loopback server or tunnel a write endpoint. The report names the host and remote path.
+
+On other platforms, watch prints the loopback URL, absolute review-page path and absolute MP4 path without launching a player or probing SSH hosts. With `--player quicktime` it prints only the MP4 handoff. Manual audiovisual review remains valid on any platform. A missing export, missing passing frame/content checks, an MP4 hash mismatch or a changed timeline refuses handoff (`EXPORT_UNVERIFIED`). The reviewer must watch and listen, checking source accuracy, privacy, legibility, motion, pronunciation and captions. Opening, stepping, Send and copy are not approval: obtain a verdict through the host's approval prompt or an explicit chat reply. Uploads are always a separate explicit action.
 
 ## Cleanup after approval
 

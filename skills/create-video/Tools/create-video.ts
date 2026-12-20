@@ -13,7 +13,8 @@ import { auditProject, lintProject, narrationAuditMessage, rushedTails } from ".
 import { compose, validateScript } from "./compose.ts";
 import { feedback, captureFailure } from "./feedback.ts";
 import { scanExport, scanLimits } from "./content-scan.ts";
-import { reviewPage } from "./review-page.ts";
+import { declaredChanges, reviewPage, type ReviewData } from "./review-page.ts";
+import { runReviewCli } from "./review-outbox.ts";
 import { commonInitialismReadiness, pronounceCommand, projectPronunciations, projectPronunciationRules, pronunciationSignature } from "./pronounce.ts";
 import { localRemovals } from "./cleanup.ts";
 import { longSentences } from "./video-logic.ts";
@@ -457,6 +458,22 @@ export async function readWatchIdle(host?: string): Promise<number | null> {
     return Number.isSafeInteger(seconds) ? seconds : null;
   } catch { return null; } // Missing HID data or an unreachable host is not evidence of activity.
 }
+/** The child owns its loopback socket and exits after the review tab stops heartbeating. */
+async function reviewUrl(root: string, snapshot: string, file: string) {
+  const log = openSync(join(root, ".review/server.log"), "a", 0o600);
+  const child = spawn(process.execPath, [join(ROOT, "review-server.ts"), root, snapshot, file], { detached: true, stdio: ["ignore", "pipe", log] });
+  closeSync(log);
+  const { promise, resolve: accept, reject } = Promise.withResolvers<string>();
+  const timeout = setTimeout(() => { child.kill(); reject(new Error("Review server did not start; open the offline review page and copy instructions")); }, 10_000);
+  child.once("error", error => { clearTimeout(timeout); reject(error); });
+  child.once("exit", code => { clearTimeout(timeout); reject(new Error(`Review server exited ${code}; see .review/server.log`)); });
+  child.stdout!.once("data", bytes => {
+    const url = String(bytes).trim();
+    if (!/^http:\/\/127\.0\.0\.1:\d+\/[a-f0-9-]+\/review\.html$/.test(url)) { clearTimeout(timeout); child.kill(); reject(new Error("Invalid loopback review URL")); return; }
+    clearTimeout(timeout); child.stdout!.destroy(); child.unref(); accept(url);
+  });
+  return promise;
+}
 async function watchExport(root: string, m: Manifest, flags: Record<string, string>) {
   const profile = exportProfile(flags.profile), file = join(root, "dist", `${m.id}-${profile.name}.mp4`);
   if (!existsSync(file)) throw new VideoError("EXPORT_MISSING", `no ${profile.name} export: ${relative(root, file)}`, 1, { next: `${TOOL} export --profile ${profile.name}` });
@@ -464,21 +481,27 @@ async function watchExport(root: string, m: Manifest, flags: Record<string, stri
   const provenancePath = join(root, "dist", `${m.id}-${profile.name}-provenance.json`), provenance = existsSync(provenancePath) ? object(await json(provenancePath)) : {};
   if (object(provenance.frame_check ?? {}).passed !== true || object(provenance.content_scan ?? {}).passed !== true || provenance.artifact_sha256 !== await digest(file)) throw new VideoError("EXPORT_UNVERIFIED", `${relative(root, file)} has no passing frame check and content scan for these bytes`, 1, { next: `${TOOL} export --profile ${profile.name}` });
   const quickTime = flags.player === "quicktime";
-  let page = "";
+  let page = "", snapshot = "";
   if (!quickTime) {
     // The page labels moments with beats and sentences; they must be the ones this export was cut from.
     if (provenance.timeline_sha256 !== await digest(join(root, "timeline.json"))) throw new VideoError("EXPORT_UNVERIFIED", `timeline.json changed since ${relative(root, file)} was exported; the review page would mislabel moments`, 1, { next: `${TOOL} export --profile ${profile.name}` });
     const timeline = await json(join(root, "timeline.json")) as Timeline;
     page = join(root, "dist", `${m.id}-${profile.name}-review.html`);
-    await writeFile(page, reviewPage({
-      title: m.title, video: basename(file), sha256: String(provenance.artifact_sha256), vtt: await readFile(join(root, "dist", `${m.id}-${profile.name}.vtt`), "utf8"),
+    const data: ReviewData = {
+      title: m.title, video: basename(file), ref: `${m.id}:${provenance.artifact_sha256}`, sha256: String(provenance.artifact_sha256), vtt: await readFile(join(root, "dist", `${m.id}-${profile.name}.vtt`), "utf8"),
       total: timeline.total_seconds, chapters: timeline.chapters,
       beats: timeline.beats.map(b => ({ id: b.id, chapter: b.chapter, start: b.start, end: b.start + b.duration, storyboard: m.beats.find(beat => beat.id === b.id)?.storyboard ?? "", sentences: b.sentences })),
-    }));
+    };
+    const registry = join(root, "review-changes.json");
+    data.changes = declaredChanges(data, existsSync(registry) ? await json(registry) : undefined);
+    await writeFile(page, reviewPage(data));
+    snapshot = join(root, ".review", `${m.id}-${profile.name}.json`);
+    await mkdir(join(root, ".review"), { recursive: true, mode: 0o700 });
+    await save(snapshot, data);
   }
   const player = quickTime ? "QuickTime Player" : "review page (default browser)", review = "human audiovisual approval pending until the reviewer reports a verdict";
   if (process.platform !== "darwin") {
-    scalar("watch", "manual review", { player: page ? "review page" : "MP4", artifact: resolve(file), ...(page ? { page: resolve(page) } : {}), instruction: "The reviewer must open the exported MP4 or review page themselves, watch and listen, then report an explicit audiovisual verdict.", review });
+    scalar("watch", "manual review", { player: page ? "review page" : "MP4", artifact: resolve(file), ...(page ? { page: resolve(page), url: await reviewUrl(root, snapshot, file) } : {}), instruction: "Open the loopback URL for Send, or the offline page for copy fallback. Watch and listen, then report an explicit audiovisual verdict.", review });
     return;
   }
   const hosts = (await skillConfig()).watchHosts ?? [];
@@ -507,12 +530,13 @@ async function watchExport(root: string, m: Manifest, flags: Record<string, stri
     details.reason = selected.reason;
     details.idle = [{ host: "local", idle: localIdle }, ...readings].map(({ host, idle }) => `${host}: ${idle === null ? "unreachable" : `${idle}s`}`).join("; ");
   }
-  if (page) await capture(["open", page], root);
+  const url = page ? await reviewUrl(root, snapshot, file) : "";
+  if (page) await capture(["open", url], root);
   else {
     await capture(quickTimeCloseScript(file), root);
     await capture(["open", "-a", "QuickTime Player", file], root);
   }
-  scalar("watch", "opened", { player, artifact: relative(root, file), ...(page ? { page } : {}), ...details, review });
+  scalar("watch", "opened", { player, artifact: relative(root, file), ...(page ? { page, url } : {}), ...details, review });
 }
 async function cleanup(root: string, m: Manifest, flags: Record<string, string>) {
   const shared = await lstat(join(root, ".cache/share.json")).then(() => true, (error: unknown) => {
@@ -647,13 +671,20 @@ function help(command: string) {
     });
     return;
   }
+  if (command === "review") {
+    scalar("usage", `${TOOL} review take|restore ID|done ID --item N1=applied|declined|needs-evidence[:reason] ...|status`, {
+      queue: "<project>/.review/{outbox,taken,done}; take atomically claims the oldest batch; restore after failed delivery; done records each stable item ID; status exits nonzero until every submitted item has a disposition",
+      integration: "harness-neutral local files; queue acknowledgement is not delivery or approval",
+    });
+    return;
+  }
   if (command === "cleanup") {
     scalar("usage", `${TOOL} cleanup [--dry-run]`, { approval: "run only after the reviewer approves the cut", removes: ".cache/video.pre-*.json and regular .cache/export intermediates; never dist", safety: "requires a nonempty regular exported MP4; projects with a sharing journal must use the tool that wrote it" });
     return;
   }
   scalar("usage", `${TOOL} [--project DIR] ${command === "home" ? "<verb>" : command}`, {
-    verbs: `new <slug> [--dir PROJECT_DIR] [--voice ${Object.keys(voices).join("|")}] [--title TEXT] [--example]; check; kit [refresh]; script; capture [--only id,id]; lint; audit; narrate; compose; storyboard [--at settle|start]; export [--profile drive|pr|master]; watch [--profile drive|pr|master] [--player page|quicktime]; cleanup [--dry-run]`,
-    defaults: "new_dir=~/Videos/explainers/<slug>; voice=trevor; project=cwd; storyboard=settle; export=master; watch=review page (dist/<id>-<profile>-review.html), opened automatically on macOS; elsewhere prints absolute paths for manual audiovisual review",
+    verbs: `new <slug> [--dir PROJECT_DIR] [--voice ${Object.keys(voices).join("|")}] [--title TEXT] [--example]; check; kit [refresh]; script; capture [--only id,id]; lint; audit; narrate; compose; storyboard [--at settle|start]; export [--profile drive|pr|master]; watch [--profile drive|pr|master] [--player page|quicktime]; review take|restore|done|status; cleanup [--dry-run]`,
+    defaults: "new_dir=~/Videos/explainers/<slug>; voice=trevor; project=cwd; storyboard=settle; export=master; watch=loopback review URL with Send plus offline dist/<id>-<profile>-review.html copy fallback; opens automatically on macOS, manual elsewhere",
     setup: "new copies the pinned project without installing; run bun install --frozen-lockfile && ./node_modules/.bin/hyperframes browser ensure in the project; check prints the explicit shared Phonon setup command",
     environment: "CREATE_VIDEO_HOME overrides the default project parent; XDG_DATA_HOME selects the shared Phonon data root; telemetry disabled on every HyperFrames subprocess",
     feedback: 'feedback "<problem> -> <fix>" [--kind friction|missing|bug|none]; feedback --list [--all] [--since 7d]; feedback --resolve ID --note TEXT',
@@ -665,6 +696,10 @@ async function main() {
   if (flags.help) return help(command);
   const root = resolve(flags.project ?? process.cwd());
   if (command === "feedback") return feedback(args, flags, root);
+  if (command === "review") {
+    const result = await runReviewCli(root, args);
+    console.log(result.output); process.exitCode = result.exitCode; return;
+  }
   if (command === "new") {
     const dest = projectDirectory(args[0]!, flags.dir, process.env.CREATE_VIDEO_HOME);
     await refuseGitProject(dest, args[0]!);

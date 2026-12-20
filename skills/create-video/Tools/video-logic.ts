@@ -422,16 +422,22 @@ const commands: Record<string, { min: number; max: number; flags: string[] }> = 
   capture: { min: 0, max: 0, flags: ["only"] },
   storyboard: { min: 0, max: 0, flags: ["at"] }, export: { min: 0, max: 0, flags: ["profile"] },
   watch: { min: 0, max: 0, flags: ["profile", "player"] },
+  review: { min: 1, max: 2, flags: ["item"] },
   cleanup: { min: 0, max: 0, flags: ["dry-run"] },
   kit: { min: 0, max: 1, flags: [] },
   feedback: { min: 0, max: 1, flags: ["kind", "list", "all", "since", "resolve", "note"] },
 };
 export function parseArgs(args: string[]) {
-  const flags: Record<string, string> = {}, words: string[] = [];
+  const flags: Record<string, string> = {}, words: string[] = [], items: string[] = [];
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]!;
     if (arg.startsWith("--")) {
       const [key, ...rest] = arg.slice(2).split("=");
+      if (key === "item") {
+        const value = rest.length ? rest.join("=") : args[++i];
+        if (!value || value.startsWith("-")) throw new VideoError("INVALID_FLAG", `${arg} requires a value`);
+        items.push("--item", value); continue;
+      }
       if (!key || Object.hasOwn(flags, key)) throw new VideoError("INVALID_FLAG", `duplicate or empty flag: ${arg}`);
       if (key === "help" || key === "dry-run" || key === "example" || key === "list" || key === "all" || key === "save") {
         if (rest.length) throw new VideoError("INVALID_FLAG", `${arg} takes no value`);
@@ -446,6 +452,7 @@ export function parseArgs(args: string[]) {
   }
   const command = words.shift() ?? "home", spec = commands[command];
   if (!spec) throw new VideoError("UNKNOWN_COMMAND", `unknown command: ${command}`);
+  if (items.length && command !== "review") throw new VideoError("UNKNOWN_FLAG", "--item is only valid for review");
   const unknown = Object.keys(flags).filter(k => !["project", "help", ...spec.flags].includes(k));
   if (unknown.length) throw new VideoError("UNKNOWN_FLAG", `unknown flags: ${unknown.map(k => `--${k}`).join(", ")}`);
   if (!flags.help) {
@@ -457,5 +464,5 @@ export function parseArgs(args: string[]) {
     if (command === "export" || command === "watch") exportProfile(flags.profile);
     if (flags.player && !["page", "quicktime"].includes(flags.player)) throw new VideoError("INVALID_PLAYER", "--player must be page|quicktime");
   }
-  return { command, args: words, flags };
+  return { command, args: [...words, ...items], flags };
 }

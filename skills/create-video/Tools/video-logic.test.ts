@@ -845,6 +845,7 @@ if (name === "ssh" && args[5].includes("ioreg")) {
 test("watch opens the review page beside the verified MP4, locally or on the active host", async () => {
   if (process.platform !== "darwin") return;
   const dir = await mkdtemp(join(tmpdir(), "create-video-watch-page-")), bin = join(dir, "bin"), calls = join(dir, "calls.jsonl"), page = join(dir, "dist/demo-pr-review.html");
+  let reviewUrl = "";
   try {
     await mkdir(bin); await mkdir(join(dir, "config/create-video"), { recursive: true }); await mkdir(join(dir, "dist"));
     const m = manifest();
@@ -871,7 +872,10 @@ if (name === "ssh" && args[5].includes("ioreg")) console.log(JSON.parse(process.
     };
     const local = await watch({}, {});
     expect(local.result.code).toBe(0);
-    expect(local.commands).toEqual([{ name: "open", args: [page] }]);
+    reviewUrl = local.result.stdout.match(/http:\/\/127\.0\.0\.1:\d+\/[a-f0-9-]+\/review\.html/)?.[0] ?? "";
+    expect(reviewUrl).not.toBe("");
+    expect(local.commands).toEqual([{ name: "open", args: [reviewUrl] }]);
+    expect((await fetch(reviewUrl)).status).toBe(200);
     const html = await readFile(page, "utf8");
     expect(html).toContain('src="demo-pr.mp4"'); expect(html).toContain("Show one card."); expect(html).toContain("A synthetic example.");
     const remote = await watch({ watchHosts: ["work"] }, { work: 10 });
@@ -884,11 +888,15 @@ if (name === "ssh" && args[5].includes("ioreg")) console.log(JSON.parse(process.
     expect(stale.result.stdout).toContain("EXPORT_UNVERIFIED"); expect(stale.commands).toEqual([]);
     expect(parseArgs(["watch", "--player", "quicktime"]).flags.player).toBe("quicktime");
     expect(() => parseArgs(["watch", "--player", "vlc"])).toThrow("page|quicktime");
-  } finally { await rm(dir, { recursive: true, force: true }); }
+  } finally {
+    if (reviewUrl) await fetch(new URL("./close", reviewUrl), { method: "POST", headers: { Origin: new URL(reviewUrl).origin } });
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
 test("off-macOS watch prepares a verified manual handoff without launching or contacting hosts", async () => {
   const dir = await mkdtemp(join(tmpdir(), "create-video-watch-manual-")), page = join(dir, "dist/demo-pr-review.html");
+  let reviewUrl = "";
   try {
     await mkdir(join(dir, "dist"));
     const m = manifest(), timeline = JSON.stringify(buildTimeline(m, measured()));
@@ -898,12 +906,16 @@ test("off-macOS watch prepares a verified manual handoff without launching or co
     await writeFile(join(dir, "dist/demo-pr.vtt"), "WEBVTT\n");
     const provenance = { artifact_sha256: hash("verified export"), frame_check: { passed: true }, content_scan: { passed: true }, timeline_sha256: hash(timeline) };
     await writeFile(join(dir, "dist/demo-pr-provenance.json"), JSON.stringify(provenance));
-    // Exercise the real CLI branch on every CI host; forbid all child-process handoffs.
+    // Exercise the real CLI branch on every CI host; permit only the local review transport.
     const preload = join(dir, "platform.ts");
     await writeFile(preload, `import { syncBuiltinESMExports } from "node:module";
 import childProcess from "node:child_process";
 Object.defineProperty(process, "platform", { value: "linux" });
-childProcess.spawn = () => { throw new Error("manual review must not launch subprocesses"); };
+const spawn = childProcess.spawn;
+childProcess.spawn = (command, args, options) => {
+  if (!args[0]?.endsWith("/review-server.ts")) throw new Error("manual review must not launch a player or probe hosts");
+  return spawn(command, args, options);
+};
 syncBuiltinESMExports();`);
     const run = async (args: string[] = []) => {
       const child = Bun.spawn([process.execPath, "--preload", preload, cli, "--project", dir, "watch", "--profile", "pr", ...args], { env: { ...process.env, XDG_CONFIG_HOME: join(dir, "invalid-config"), XDG_STATE_HOME: join(dir, "state") }, stdout: "pipe", stderr: "pipe" });
@@ -916,7 +928,10 @@ syncBuiltinESMExports();`);
     const result = await run();
     expect(result.code).toBe(0); expect(result.stderr).toBe("");
     expect(result.stdout).toContain(page); expect(result.stdout).toContain(join(dir, "dist/demo-pr.mp4"));
-    expect(result.stdout).toContain("must open"); expect(result.stdout).toContain("watch and listen");
+    expect(result.stdout).toContain("Open the loopback URL"); expect(result.stdout).toContain("Watch and listen");
+    reviewUrl = result.stdout.match(/http:\/\/127\.0\.0\.1:\d+\/[a-f0-9-]+\/review\.html/)?.[0] ?? "";
+    expect(reviewUrl).not.toBe("");
+    expect((await fetch(reviewUrl)).status).toBe(200);
     expect(result.stdout).toContain("approval pending");
     const html = await readFile(page, "utf8");
     expect(html).toContain('src="demo-pr.mp4"'); expect(html).toContain("A synthetic example.");
@@ -928,7 +943,10 @@ syncBuiltinESMExports();`);
     expect((await run()).stdout).toContain("EXPORT_UNVERIFIED");
     await writeFile(join(dir, "dist/demo-pr.mp4"), "tampered");
     expect((await run(["--player", "quicktime"])).stdout).toContain("EXPORT_UNVERIFIED");
-  } finally { await rm(dir, { recursive: true, force: true }); }
+  } finally {
+    if (reviewUrl) await fetch(new URL("./close", reviewUrl), { method: "POST", headers: { Origin: new URL(reviewUrl).origin } });
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
 test("watch validates profile and refuses missing exports without launching a player", async () => {

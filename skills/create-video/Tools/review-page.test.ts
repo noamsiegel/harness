@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { clock, locate, reviewInstruction, reviewPage, type ReviewData } from "./review-page.ts";
+import { clock, declaredChanges, locate, reviewBatch, reviewInstruction, reviewPage, type ReviewData } from "./review-page.ts";
 
 const data: ReviewData = {
   title: "Demo", video: "demo-master.mp4", sha256: "0123456789abcdef0123", vtt: "WEBVTT\n", total: 10,
@@ -74,4 +74,103 @@ test("a mark made before existing marks focuses its own note, not the last row",
   expect(instruction).toContain('1. 0:01.0 - beat a01 (chapter "The shift"), sentence 1: "First idea."\n   Note: early');
   expect(instruction).toContain("2. 0:07.0 - beat b01");
   expect(instruction).toContain("   Note: late");
+});
+
+test("author registry detects changed beats and sentences, refuses stale exports and unknown targets", () => {
+  const registry = { export: data.sha256, previousExport: "a".repeat(64), changes: [{ beat: "a01", sentence: 2, summary: "Clarify the second idea" }, { beat: "b01", summary: "New closing diagram" }] };
+  expect(declaredChanges(data, registry)).toEqual({ previousExport: "a".repeat(64), items: [
+    { beat: "a01", sentence: 2, summary: "Clarify the second idea", start: 2.4 },
+    { beat: "b01", summary: "New closing diagram", start: 6 },
+  ] });
+  expect(declaredChanges(data, undefined)).toBeUndefined();
+  for (const bad of [
+    { ...registry, export: "stale" },
+    { ...registry, changes: [{ beat: "missing", summary: "Invalid" }] },
+    { ...registry, changes: [{ beat: "a01", sentence: 3, summary: "Invalid" }] },
+    { ...registry, changes: [{ beat: "a01", sentence: 0, summary: "Invalid" }] },
+    { ...registry, changes: [...registry.changes, registry.changes[0]] },
+  ]) expect(() => declaredChanges(data, bad)).toThrow();
+});
+
+test("Send carries stable visible IDs and exact beat/sentence/time, excluding acknowledged marks", () => {
+  expect(reviewBatch(data, [{ id: "N1", t: 7, note: " slower " }, { id: "N2", t: 1, note: "sent", sent: "old" }, { id: "N3", t: 2.2, note: "hold" }], "batch", "now").items).toEqual([
+    { id: "N3", target: { beat: "a01", sentence: null, time: 2.2, exportSha256: data.sha256 }, text: "hold" },
+    { id: "N1", target: { beat: "b01", sentence: 1, time: 7, exportSha256: data.sha256 }, text: "slower" },
+  ]);
+});
+
+test("round stepping seeks declared sentences and wraps", () => {
+  const changed = { ...data, changes: declaredChanges(data, { export: data.sha256, previousExport: "a".repeat(64), changes: [{ beat: "a01", sentence: 2, summary: "Clarify" }, { beat: "b01", summary: "Closing" }] }) };
+  const html = reviewPage(changed), script = html.slice(html.indexOf("<script>") + 8, html.lastIndexOf("</script>"));
+  const dom = fakeDocument();
+  new Function("document", "localStorage", "URL", "navigator", script)(dom.document, dom.localStorage, dom.URL, {});
+  const next = dom.document.getElementById("change-next") as unknown as { onclick: () => void };
+  const previous = dom.document.getElementById("change-prev") as unknown as { onclick: () => void };
+  previous.onclick(); expect(dom.document.getElementById("video").currentTime).toBe(6);
+  next.onclick(); expect(dom.document.getElementById("video").currentTime).toBe(2.4);
+  next.onclick(); expect(dom.document.getElementById("video").currentTime).toBe(6);
+  next.onclick(); expect(dom.document.getElementById("video").currentTime).toBe(2.4);
+});
+
+test("failed send and reload preserve the same immutable batch, drafts and unsent state", async () => {
+  const html = reviewPage(data), script = html.slice(html.indexOf("<script>") + 8, html.lastIndexOf("</script>"));
+  const dom = fakeDocument(), batches: { id: string; items: { id: string; text: string }[] }[] = [];
+  let fail = true;
+  const fetch = async (_url: string, init: { body: string }) => {
+    const batch = JSON.parse(init.body); batches.push(batch);
+    if (fail) throw new Error("offline");
+    return { ok: true, json: async () => ({ id: batch.id }) };
+  };
+  const run = () => new Function("document", "localStorage", "URL", "navigator", "location", "fetch", "setInterval", script)(dom.document, dom.localStorage, dom.URL, {}, { protocol: "http:", hostname: "127.0.0.1" }, fetch, () => 0);
+  run();
+  const markButton = dom.document.getElementById("mark") as unknown as { onclick: () => void }; // The fixture's known button.
+  markButton.onclick();
+  const note = dom.document.activeElement as unknown as { value: string; oninput: () => void };
+  note.value = "Keep this draft"; note.oninput();
+  const sendButton = dom.document.getElementById("send") as unknown as { onclick: () => Promise<void> }; // The fixture's known button.
+  const send = () => sendButton.onclick();
+  await send();
+  expect(dom.document.getElementById("delivery").textContent).toContain("Send failed");
+  run();
+  expect(dom.document.getElementById("instruction").value).toContain("Keep this draft");
+  expect(dom.document.getElementById("delivery").textContent).toContain("1 unsent");
+  fail = false; await send();
+  expect(batches[1]).toEqual(batches[0]);
+  expect(dom.document.getElementById("delivery").textContent).toBe("0 unsent · 1 queued");
+  run();
+  expect(dom.document.getElementById("delivery").textContent).toBe("0 unsent · 1 queued");
+});
+
+test("changed-beat contract kills stale-export and wrong-sentence-seek mutations", () => {
+  const check = (detect: typeof declaredChanges) => {
+    const registry = { export: data.sha256, previousExport: "a".repeat(64), changes: [{ beat: "a01", sentence: 2, summary: "Clarify" }] };
+    expect(detect(data, registry)?.items[0]?.start).toBe(2.4);
+    expect(() => detect(data, { ...registry, export: "stale" })).toThrow();
+  };
+  check(declaredChanges);
+  const source = declaredChanges.toString();
+  const mutations = [
+    source.replace("r.export !== data.sha256", "false"),
+    source.replace(/beat\.sentences\[Number\(entry\.sentence\) - 1\]\.start/, "beat.start"),
+  ];
+  for (const mutation of mutations) {
+    expect(mutation).not.toBe(source);
+    const detector = new Function("return (" + mutation + ")")() as typeof declaredChanges;
+    expect(() => check(detector)).toThrow();
+  }
+});
+
+test("oversized sends leave drafts editable instead of freezing an undeliverable batch", async () => {
+  const html = reviewPage(data), script = html.slice(html.indexOf("<script>") + 8, html.lastIndexOf("</script>"));
+  for (const marks of [Array.from({ length: 101 }, (_, i) => ({ id: "N" + (i + 1), t: 1, note: "A note" })), [{ id: "N1", t: 1, note: "x".repeat(20001) }]]) {
+    const dom = fakeDocument();
+    dom.localStorage.setItem("create-video-review:" + data.sha256, JSON.stringify(marks));
+    new Function("document", "localStorage", "URL", "navigator", "location", "setInterval", script)(dom.document, dom.localStorage, dom.URL, {}, { protocol: "http:", hostname: "127.0.0.1" }, () => 0);
+    const send = dom.document.getElementById("send") as unknown as { onclick: () => Promise<void> };
+    await send.onclick();
+    expect(dom.document.getElementById("delivery").textContent).toContain("Shorten or remove");
+    expect(JSON.parse(dom.localStorage.getItem("create-video-review:" + data.sha256)!).pending).toBeNull();
+    const note = dom.document.getElementById("marks").querySelector("textarea") as unknown as { readOnly: boolean };
+    expect(note.readOnly).toBe(false);
+  }
 });
