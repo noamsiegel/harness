@@ -8,6 +8,7 @@ import { parseArgs } from "node:util";
 import { type ExportBundle, mapAnswers } from "./lib/export-map";
 import { answerFlags, EPHEMERAL_ARTIFACT_ID, FILE_NAME, isObject, itemFlags, type Item, validateDefinition, validateItem } from "./app/worker/definition";
 import { configUrl, requireLocalUrl } from "./app/dev/port";
+import { runReviewCli } from "./review-outbox";
 
 const HELP = `artifacts - local review pages (Worker + D1 + R2 emulation)
 
@@ -35,6 +36,11 @@ Commands:
   teardown ID --retire-id ID         Delete this page's D1 rows and R2 files after a covering export.
                                     For content refresh, load the same ID; for fresh answers, new-round.
                                     Restore a deleted page later with load DIR --revive.
+  review take                       Atomically take the oldest .review/outbox batch in the current project.
+  review restore ID                 Restore a taken batch after failed delivery.
+  review done ID --item N1=applied|declined|needs-evidence[:reason] ...
+                                    Record each submitted note's disposition (reason up to 2000 characters).
+  review status                     List batches and missing dispositions; exits 1 while incomplete.
 Options:
   --config FILE   Local config (default: $ARTIFACTS_CONFIG or app/dev/app.json)
   -h, --help      Show this help.
@@ -304,6 +310,10 @@ async function exportCmd(cfg: AppConfig, id: string, mapPath: string, out: strin
 }
 
 async function main() {
+  if (Bun.argv[2] === "review") {
+    const result = await runReviewCli(process.cwd(), Bun.argv.slice(3));
+    process.stdout.write(result.output); process.exitCode = result.exitCode; return;
+  }
   const { values, positionals } = parseArgs({
     args: Bun.argv.slice(2),
     allowPositionals: true,

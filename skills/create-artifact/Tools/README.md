@@ -85,6 +85,8 @@ Use `bun Tools/artifacts.ts --help` for exact arguments. All network commands re
 
 The export map is JSON with values such as `$item.key`, `$answer.fields`, `$email`, `$created_at`, `$round`, `$answer_id`; `$$text` escapes a literal leading dollar sign. See [mapper](lib/export-map.ts) and [tests](test/export-map.test.ts) for supported forms. Default mapped export keeps the latest answer per reviewer in the current round; `--all` preserves superseded answers and prior rounds. Raw export always preserves all rows.
 
+Element annotations, author-declared round changes, feedback Send with `review take|restore|done|status`, per-note dispositions and layout findings are described in [Local review loop](../Workflows/build-document.md#local-review-loop).
+
 ## Checks
 
 Install once while dependency access is available. The commands below then run without cloud access, live upstream comparisons or real data. Set `WRANGLER_SEND_METRICS=false` to disable Wrangler telemetry.

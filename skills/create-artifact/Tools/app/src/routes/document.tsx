@@ -20,7 +20,12 @@ export function Document({ view, theme, onToggleTheme }: { view: ArtifactView; t
       tally: (key) => api.tally(id, key), comments: () => api.comments(id),
       comment: (anchor, text, key) => api.comment(id, anchor, text, key),
       file: (name) => api.documentFile(view.artifact, name),
-    }, () => appearance.current);
+      review: async batch => {
+        const response = await fetch(`/__review/${encodeURIComponent(id)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(batch), credentials: "same-origin" });
+        if (!response.ok) throw new Error(`Local review outbox refused (${response.status})`);
+        return response.json();
+      },
+    }, () => appearance.current, id);
     const receive = (event: MessageEvent) => { void bridge.receive(event); };
     window.addEventListener("message", receive);
     return () => { bridge.close(); window.removeEventListener("message", receive); };

@@ -98,15 +98,16 @@ function App() {
     return () => { document.removeEventListener('keydown', key); document.removeEventListener('pointerdown', pointer); document.removeEventListener('focusin', focused) }
   }, [present])
   useEffect(() => {
-    const reveal = ({ detail }: WindowEventMap['artifacts-anchor']) => {
-      const block = detail.block ?? detail.key
+    const reveal = ({ detail }: WindowEventMap['artifacts-anchor'] | WindowEventMap['artifacts-change']) => {
+      const block = 'block' in detail ? detail.block ?? detail.key : detail.key
       if (!block) return
       if (/^(decision|vote):/.test(block)) { setPresent(false); setDecisionList(block); return }
       if (block === 'timeline') { setTab('dates'); setStep(1) }
       else { const index = stops.findIndex(stop => stop.id === block); if (index >= 0) setStep(index) }
     }
     window.addEventListener('artifacts-anchor', reveal)
-    return () => window.removeEventListener('artifacts-anchor', reveal)
+    window.addEventListener('artifacts-change', reveal)
+    return () => { window.removeEventListener('artifacts-anchor', reveal); window.removeEventListener('artifacts-change', reveal) }
   }, [])
   async function save(key: string) {
     clearTimeout(timers.current.get(key))

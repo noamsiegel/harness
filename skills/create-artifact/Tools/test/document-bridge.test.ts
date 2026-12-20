@@ -215,3 +215,31 @@ test("host fetch uses only its artifact, same-origin session and bounded UTF-8 t
     expect((await workerAPI.documentFile(artifact, "data.txt")).length).toBe(MAX_DOCUMENT_FILE_BYTES);
   } finally { globalThis.fetch = original; }
 });
+
+test("host tab drafts isolate artifact, round and verified viewer; forged origins cannot overwrite them", async () => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
+  const values = new Map<string, string>();
+  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: {
+    getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => values.set(key, value),
+  } });
+  const replies: { type: string; value?: string }[] = [];
+  const frame = { postMessage: (value: { type: string; value?: string }) => replies.push(value) } as unknown as Window;
+  let round = 1, email = "verified@example.org";
+  const api: DocumentAPI = { init: async () => ({ me: { email }, answers: {}, keys: [], round }), save: async () => ({ id: 1, created_at: "now" }),
+    tally: async () => ({ locked: "answer first" }), comments: async () => [], comment: async () => ({ id: 1, created_at: "now" }), file: async () => "" };
+  const mount = () => createDocumentBridge(frame, api, () => ({ theme: "light", textSize: 16 }), "sample");
+  let bridge = mount();
+  const receive = (value?: string, origin = "null") => bridge.receive({ source: frame, origin, data: { version: BRIDGE_VERSION, id: crypto.randomUUID(), type: "drafts", ...(value === undefined ? {} : { value }) } });
+  try {
+    await receive("unsent annotation"); await receive("forged", "https://other.test"); await receive();
+    expect(replies.at(-1)?.value).toBe("unsent annotation");
+    round = 2; bridge.close(); bridge = mount(); await receive(); expect(replies.at(-1)?.value).toBe("");
+    round = 1; email = "another@example.org"; bridge.close(); bridge = mount(); await receive(); expect(replies.at(-1)?.value).toBe("");
+    email = "verified@example.org"; bridge.close(); bridge = mount(); await receive(); expect(replies.at(-1)?.value).toBe("unsent annotation");
+    expect(values.size).toBe(1);
+  } finally {
+    bridge.close();
+    if (descriptor) Object.defineProperty(globalThis, "sessionStorage", descriptor);
+    else Reflect.deleteProperty(globalThis, "sessionStorage");
+  }
+});

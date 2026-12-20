@@ -734,6 +734,19 @@ describe("document artifacts", () => {
     expect((await reload(document, keys, false, { "entry.html": { data: new TextEncoder().encode("<!doctype html><p>Covered barrel</p><script>parent.postMessage('hello','*')</script>"), type: "text/html" } })).status).toBe(200);
   });
 
+  test("element comment targets round-trip through storage and keep per-key answer-first visibility", async () => {
+    const target = { type: "ElementSelector", tag: "td", block: "rule-1", rowKey: "supply-blue", columnKey: "total", label: "Blue / Total" };
+    const posted = await req(REVIEWER, "POST", "/api/a/demo/document/comments", { anchor: target, text: "Check this cell" });
+    expect(posted.status).toBe(201);
+    const mine = (await req(REVIEWER, "GET", "/api/a/demo/document/comments")).body;
+    expect(mine[0]).toMatchObject({ email: REVIEWER, key: "rule-1", anchor: target, text: "Check this cell" });
+    expect((await req(ADMIN, "GET", "/api/a/demo/document/comments")).body).toEqual([]);
+    await answer(ADMIN, "rule-1", { choice: "agree" });
+    expect((await req(ADMIN, "GET", "/api/a/demo/document/comments")).body[0].anchor).toEqual(target);
+    expect((await req(REVIEWER, "POST", "/api/a/demo/document/comments", { anchor: { ...target, rowIndex: 2 }, text: "Position is not identity" })).status).toBe(400);
+    expect((await req(REVIEWER, "POST", "/api/a/demo/document/comments", { anchor: target, text: "Forged", email: ADMIN })).status).toBe(400);
+  });
+
   test("document entry uses the exact opaque sandbox CSP and staged publication requires the entry", async () => {
     const file = await req(REVIEWER, "GET", "/api/a/demo/files/entry.html");
     expect(file.status).toBe(200);

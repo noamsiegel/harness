@@ -22,6 +22,7 @@ Build and review locally. This skill does not host, distribute or operate a remo
 |---|---|
 | Form, review queue, local round, export | [Run artifact](Workflows/run-artifact.md) |
 | Custom document, interactive page, selection comments, decision list | [Build document](Workflows/build-document.md) |
+| Element annotations, changed blocks, feedback Send/take, per-note dispositions, layout findings | [Local review loop](Workflows/build-document.md#local-review-loop) |
 | Handoff to an independent publisher | [Publisher interface](Workflows/publisher-interface.md) |
 
 ## Hard rules
@@ -33,4 +34,5 @@ Build and review locally. This skill does not host, distribute or operate a remo
 - Answers and comments are append-only. Export their latest state before a new round or any deletion.
 - Start forms with the existing adjudication composition. Preserve recorded votes and cite their evidence; never invent votes or source pages. The [dummy](Tools/examples/dummy/artifact.json) fixture is fabricated.
 - Custom documents use the SDK bridge. Never enable same-origin frames, native form submission, direct network access or page-supplied identity.
+- Review Send queues feedback, never approval. Keep tab drafts until acknowledged delivery and account for every submitted note with an explicit disposition.
 - Obtain a design brief approval before UI work. Show local screenshots before handing the bundle to a publisher. Keep readable typography, keyboard access, source links and explicit status labels.

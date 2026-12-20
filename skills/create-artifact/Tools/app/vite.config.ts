@@ -7,6 +7,7 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { devAccess } from "./dev/access-plugin.ts";
 import { DEV_PORT, DEV_URL } from "./dev/port.ts";
+import { reviewOutbox } from "./dev/review-plugin.ts";
 
 // Keep pdf.js image decoders version-aligned and same-origin in dev and production.
 const pdfjsRoot = path.dirname(createRequire(import.meta.url).resolve("pdfjs-dist/package.json"));
@@ -18,6 +19,7 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    reviewOutbox(),
     devAccess({ teamDomain: DEV_URL, aud: "local-dev-aud", email: "dev@example.com" }),
     // The Worker fetches the dev issuer's JWKS from TEAM_DOMAIN, so it follows the dev port.
     cloudflare({ persistState: process.env.ARTIFACTS_STATE_DIR ? { path: process.env.ARTIFACTS_STATE_DIR } : true, config: { vars: { TEAM_DOMAIN: DEV_URL } } }),
@@ -27,5 +29,5 @@ export default defineConfig({
       "@": path.resolve(import.meta.dirname, "./src"),
     },
   },
-  server: { port: DEV_PORT, strictPort: true },
+  server: { host: "127.0.0.1", port: DEV_PORT, strictPort: true },
 });

@@ -11,7 +11,7 @@ declare global {
 }
 
 // Reuse the existing isolated, fabricated Playwright harness, not a DOM mock.
-const sdk = execFileSync("bun", ["build", join(import.meta.dirname, "../sdk/document.ts"), "--target=browser", "--format=esm"], { encoding: "utf8" });
+const sdk = execFileSync("bun", ["build", join(import.meta.dirname, "../sdk/document.ts"), "--target=browser", "--format=esm"], { encoding: "utf8", maxBuffer: 4 * 1024 * 1024 });
 const stored = { id: 42, email: "recorder@example.org", created_at: "2026-12-02T00:00:00Z", round: 1, key: "example-E3", text: "Fabricated comment", anchor: { type: "TextQuoteSelector", block: "example-E3", exact: "Recorded ledger passage", prefix: "", suffix: "" } } satisfies DocumentComment;
 
 async function mount(page: Page, reveal: boolean, comment: DocumentComment = stored) {
@@ -24,7 +24,7 @@ async function mount(page: Page, reveal: boolean, comment: DocumentComment = sto
       window.activations.push(event.detail);
       if(${reveal})requestAnimationFrame(()=>{if(!document.querySelector('[data-artifact-key="example-E3"]')){const block=document.createElement('article');block.dataset.artifactKey=event.detail.block;block.textContent=event.detail.quote;document.getElementById('target').append(block)}});
     });
-    const bridge=Object.assign(new EventTarget(),{comments:async()=>[${JSON.stringify(comment)}]});
+    const bridge=Object.assign(new EventTarget(),{comments:async()=>[${JSON.stringify(comment)}],drafts:async()=>'',file:async()=>{throw Object.assign(new Error('Not declared'),{code:'file_refused'})}});
     window.commentsUI=installComments(bridge);
   ` });
   await page.getByRole("button", { name: "Comments", exact: true }).click();
