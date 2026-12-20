@@ -18,13 +18,7 @@ Copy the root [LICENSE](LICENSE) into the skill folder. Keep third-party license
 
 Never include private data, credentials, personal paths or internal service details. Tests use invented data and fake external services, run offline and cover behavior changes.
 
-Add the skill to the root README and marketplace. Stage intended new files so the tracked-file checks see them, then run:
-
-```sh
-bun scripts/check.ts
-bun test scripts
-cd skills/create-video/Tools && bun test
-```
+Add a linked row to the root README's Skills table and an entry to `.claude-plugin/marketplace.json` in the same change. Stage intended new files so the tracked-file checks see them, then run the [checks](#checks).
 
 Run the added skill's own tests too and wire them into CI. Before publication, scan for secrets with `gitleaks dir skills/<name> --no-banner`.
 
@@ -37,3 +31,20 @@ Require `format: 1`; unknown versions fail closed. Use `kind: bot` for recurring
 Keep the definition public and harness-neutral. Store identities, accounts, credentials, approved destinations, trigger IDs and live Now/Remember memory only in local runner configuration or state. Triggers do not authorize writes. OMP, Claude Code and Codex wiring uses available host features with explicit activation approval, never a bundled runner service. Unsupported triggers stay disabled; manual invocation remains valid.
 
 Stage intended bot Markdown so `bun scripts/check.ts` checks its links as well as every definition's schema and referenced skills. For validator changes, add a focused failing-then-passing regression and mutation-check its assertions with rejected definitions and disabled validation. Before publication, run `bun test ./scripts` and scan `bots/` with `gitleaks dir bots --no-banner --redact`.
+
+## Checks
+
+Run from the repository root:
+
+```sh
+bun scripts/check.ts
+bun scripts/check-rules.ts
+bun scripts/check-copies.ts
+bun test ./scripts
+bun test shared skills/idea-to-merge/Tools skills/bug-to-root-fix/Tools skills/pr-feedback-to-merge/Tools
+cd skills/create-video/Tools && bun test
+```
+
+Each skill's tool guide lists its own setup and checks, including [create-artifact](skills/create-artifact/Tools/README.md), [create-presentation](skills/create-presentation/Tools/README.md), [create-video](skills/create-video/Tools/README.md#verification) and [publish](skills/publish/Tools/README.md).
+
+The create-video tests require Bun, Node.js, Git, FFmpeg/FFprobe, Python 3 and NumPy. CI runs on macOS to exercise the QuickTime handoff routing tests as well as platform-independent logic. Tests use invented data and fake external services; they do not download speech models or launch a player.
