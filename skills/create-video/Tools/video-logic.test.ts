@@ -515,6 +515,50 @@ test("captions retain exact text and measured global intervals", () => {
   expect(cues.every(c => c.lines.length <= 2 && c.lines.every(line => line.length <= 40))).toBe(true);
 });
 
+const cueRows = (vtt: string) => vtt.split("\n\n").slice(1).map(cue => { const [times, ...lines] = cue.trim().split("\n"); const [start, end] = times!.split(" --> ").map(t => t.split(":").reduce((s, p) => s * 60 + Number(p), 0)); return { start: start!, end: end!, lines }; });
+/** Aligned word times for each whitespace word of `text`, starting at the given seconds. */
+const timed = (text: string, starts: number[]) => [...text.matchAll(/\S+/g)].map((m, i) => ({ from: m.index!, to: m.index! + m[0].length, start: starts[i]!, end: starts[i]! + 0.2 }));
+
+test("word-timed captions start each cue on its first spoken word and break at phrases", () => {
+  const text = "Start one degree off, and by the end, what gets built is far from what I wanted.", sentence = { text, start: 10, end: 16 };
+  // A long pause after "off," delays every later word; character interpolation would start "what" at 12.85 s.
+  const words = timed(text, [10, 10.3, 10.5, 10.9, 13.0, 13.2, 13.3, 13.4, 13.7, 13.9, 14.1, 14.3, 14.5, 14.7, 14.9, 15.1]);
+  const result = captions([sentence], [words]), cues = cueRows(result.vtt);
+  expect(result.wordTimed).toBe(1);
+  expect(cues.map(c => c.lines.join(" ")).join(" ")).toBe(text);
+  expect(cues.map(c => c.lines.join(" "))).toEqual(["Start one degree off, and by the end,", "what gets built is far from what I wanted."]);
+  expect(cues[1]!.start).toBe(13.7);
+  expect(cueRows(captions([sentence]).vtt)[1]!.start).toBe(12.85);
+  expect(cues.at(-1)!.end).toBe(16);
+  // Too few aligned words (here 2 of 15) or drifted times fall back to character interpolation, reported by count.
+  const sparse = captions([sentence], [[words[4]!, words[9]!]]), plain = captions([sentence]);
+  expect(sparse.wordTimed).toBe(0); expect(sparse.vtt).toBe(plain.vtt);
+  const drifted = captions([sentence], [words.map(w => ({ ...w, start: w.start + 7 }))]);
+  expect(drifted.wordTimed).toBe(0);
+  // An ASR time earlier than the word before it (a reordering under substitution) is no evidence.
+  const reordered = cueRows(captions([sentence], [words.map((w, i) => i === 8 ? { ...w, start: 10.2 } : w)]).vtt);
+  expect(reordered[1]!.start).toBeGreaterThan(13.4);
+  // A line or cue never ends on an article, preposition or conjunction when another fitting split exists.
+  const weak = new Set(["the", "of", "in", "and", "to", "a"]);
+  const lines = cueRows(captions([{ text: "We keep the records of every owner in the association and the board reviews them each month before the meeting.", start: 0, end: 7 }]).vtt).flatMap(c => c.lines);
+  expect(lines.filter(line => weak.has(line.split(" ").at(-1)!))).toEqual([]);
+});
+
+test("back-to-back one-word sentences share one cue instead of flashing", () => {
+  const result = captions([{ text: "Measure.", start: 10, end: 10.4 }, { text: "Learn.", start: 10.5, end: 10.9 }, { text: "Ship.", start: 11, end: 11.4 }, { text: "That is the loop we run every week.", start: 13, end: 15 }]);
+  // The merged cue keeps the last sentence's minimum display; it never reaches the next sentence.
+  expect(cueRows(result.vtt).map(c => [c.start, c.end, c.lines.join(" ")])).toEqual([[10, 12.2, "Measure. Learn. Ship."], [13, 15, "That is the loop we run every week."]]);
+  // A lone short sentence before a long hold stays on screen for the minimum, never past the next sentence.
+  expect(cueRows(captions([{ text: "Approved.", start: 1, end: 1.4 }, { text: "Next.", start: 1.9, end: 3.5 }]).vtt)[0]).toMatchObject({ start: 1, end: 3.5 });
+  expect(cueRows(captions([{ text: "Approved.", start: 1, end: 1.4 }, { text: "The next sentence runs long enough to stand alone.", start: 5, end: 8 }]).vtt)[0]).toMatchObject({ start: 1, end: 2.2 });
+  // A rushed spoken tail picks a split whose cues each last the minimum, rather than a short cue the next sentence blocks.
+  const text = "Owners approve the annual budget at the spring meeting, then the board files the signed copy with the county clerk.";
+  const rushed = timed(text, [...text.matchAll(/\S+/g)].map((_, i) => i <= 9 ? i * 0.5 : 4.6 + (i - 9) * 0.08));
+  const cues = cueRows(captions([{ text, start: 0, end: 5.5 }, { text: "Next one now.", start: 5.5, end: 7 }], [rushed]).vtt);
+  expect(cues.map(c => c.lines.join(" ")).at(-1)).toBe("Next one now.");
+  expect(Math.min(...cues.map(c => c.end - c.start))).toBeGreaterThanOrEqual(1.2);
+});
+
 test("PR encoding tries quality before budgeting an oversized result", () => {
   expect(exportEncoding(undefined, 100_000_000, 287)).toEqual({ mode: "quality", crf: 19 });
   expect(exportEncoding(100_000_000, 100_000_000, 287)).toEqual({ mode: "done" });
@@ -723,7 +767,7 @@ test("watch routes verified exports without probing an active local host's peers
     await mkdir(bin); await mkdir(join(dir, "config/create-video"), { recursive: true }); await mkdir(join(dir, "dist"));
     await writeFile(join(dir, "video.json"), JSON.stringify(manifest()));
     await writeFile(join(dir, "dist/demo-pr.mp4"), "verified export");
-    await writeFile(join(dir, "dist/demo-pr-provenance.json"), JSON.stringify({ artifact_sha256: hash("verified export"), frame_check: { passed: true } }));
+    await writeFile(join(dir, "dist/demo-pr-provenance.json"), JSON.stringify({ artifact_sha256: hash("verified export"), frame_check: { passed: true }, content_scan: { passed: true } }));
     for (const name of ["ioreg", "ssh", "rsync", "open", "osascript"]) {
       const fake = join(bin, name);
       await writeFile(fake, `#!${process.execPath}
@@ -799,9 +843,13 @@ test("watch validates profile and refuses missing exports without launching a pl
     // An export without a passing frame check for its exact bytes never opens.
     await mkdir(join(dir, "dist"), { recursive: true });
     await writeFile(join(dir, "dist/demo-pr.mp4"), "blank export");
-    await writeFile(join(dir, "dist/demo-pr-provenance.json"), JSON.stringify({ artifact_sha256: "stale", frame_check: { samples: 3, passed: true } }));
+    await writeFile(join(dir, "dist/demo-pr-provenance.json"), JSON.stringify({ artifact_sha256: "stale", frame_check: { samples: 3, passed: true }, content_scan: { passed: true } }));
     const unverified = await invoke(["--project", dir, "watch", "--profile", "pr"]);
     expect(unverified.code).toBe(1); expect(unverified.stdout).toContain("EXPORT_UNVERIFIED");
+    // Matching bytes and frames are not enough: an export without a passing content scan never opens.
+    await writeFile(join(dir, "dist/demo-pr-provenance.json"), JSON.stringify({ artifact_sha256: hash("blank export"), frame_check: { samples: 3, passed: true } }));
+    const unscanned = await invoke(["--project", dir, "watch", "--profile", "pr"]);
+    expect(unscanned.code).toBe(1); expect(unscanned.stdout).toContain("EXPORT_UNVERIFIED");
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
@@ -859,12 +907,15 @@ test("audio audit uses the shared binary, honors overrides and fails closed when
     await writeFile(output, JSON.stringify([{ text: "A", start: 0.35, end: 0.5 }, { text: "book.", start: 0.5, end: 0.8 }]));
     await writeFile(binary, `#!/bin/sh\nprintf '%s' "$HYPERFRAMES_WHISPER_PATH" > ${JSON.stringify(observed)}\nprintf '%s' '${JSON.stringify({ ok: true, transcriptPath: output })}'\n`);
     await chmod(binary, 0o755);
+    await mkdir(join(dir, "audio")); await writeFile(join(dir, "audio/narration.wav"), "narration pcm");
     const m = { ...manifest(), chapters: [{ id: "intro", title: "Intro" }], beats: [{ id: "a01", chapter: "intro", narration: ["A book."], storyboard: "A book." }] };
     const timeline = buildTimeline(m, [{ id: "a01", duration: 4, sentences: [{ text: "A book.", start: 0.35, end: 0.8 }] }]);
     await expect(auditProject(dir, m, timeline)).rejects.toMatchObject({ code: "ASR_UNAVAILABLE", exit: 2, details: { setup: runtime.setup } });
     expect(existsSync(data)).toBe(false); expect(existsSync(observed)).toBe(false);
     await mkdir(join(runtime.binary, ".."), { recursive: true }); await writeFile(runtime.binary, "");
     expect((await auditProject(dir, m, timeline)).findings).toEqual([]);
+    // Export reads these caption word times only while the narration digest matches.
+    expect(JSON.parse(await readFile(join(dir, ".cache/audio-audit/word-times.json"), "utf8"))).toMatchObject({ narration_sha256: hash("narration pcm"), sentences: [{ beat: "a01", sentence: 1, text: "A book.", words: [{ from: 0, to: 1, start: 0.35, end: 0.5 }, { from: 2, to: 6, start: 0.5, end: 0.8 }] }] });
     expect(await readFile(observed, "utf8")).toBe(runtime.binary);
     const override = join(dir, "custom-whisper"); await writeFile(override, "");
     process.env.HYPERFRAMES_WHISPER_PATH = override;

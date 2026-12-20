@@ -173,32 +173,100 @@ export function stamp(seconds: number, separator = ",") {
   const ms = Math.round(seconds * 1000), h = Math.floor(ms / 3_600_000), min = Math.floor(ms / 60_000) % 60, sec = Math.floor(ms / 1000) % 60;
   return `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}:${String(sec).padStart(2, "0")}${separator}${String(ms % 1000).padStart(3, "0")}`;
 }
-export function captions(sentences: Sentence[]) {
+/** One ASR word aligned to authored text: `from`/`to` index the sentence string, `start`/`end` are global seconds. */
+export type WordTime = { from: number; to: number; start: number; end: number };
+export const captionLimits = { lineChars: 40, minSeconds: 1.2, driftSeconds: 0.5, minCoverage: 0.5 } as const;
+// Phrase breaks, ported from ffmpeg-skill `--wrap phrase`: penalties over breaks that already fit,
+// so a line or cue never ends on an article, preposition or conjunction when another split exists.
+const weakEnds = new Set("a an the and or but nor so of to in on at by for with from into onto over as than that if is are was were be its their our your my his her this these those which who".split(" "));
+const breakCost = (word: string) => /[,;:.!?)"”’]$|^\p{Pd}+$/u.test(word) ? 0 : weakEnds.has(word.toLowerCase().replace(/[^\p{L}]/gu, "")) ? 60 : 10;
+/** One or two lines of at most 40 characters; a single word longer than a line keeps a line of its own. */
+function cueLines(words: readonly string[]): { lines: string[]; cost: number } | undefined {
+  const one = words.join(" ");
+  if (one.length <= captionLimits.lineChars || words.length === 1) return { lines: [one], cost: 0 };
+  let best: { lines: string[]; cost: number } | undefined;
+  for (let k = 1; k < words.length; k++) {
+    const a = words.slice(0, k).join(" "), b = words.slice(k).join(" ");
+    if ((a.length > captionLimits.lineChars && k > 1) || (b.length > captionLimits.lineChars && k < words.length - 1)) continue;
+    const cost = breakCost(words[k - 1]!) + Math.abs(a.length - b.length) / 10;
+    if (!best || cost < best.cost) best = { lines: [a, b], cost };
+  }
+  return best;
+}
+/** Word onsets: aligned ASR starts where they are in order and near the measured sentence, character-interpolated between them. */
+export function wordOnsets(sentence: Sentence, spans: readonly { from: number }[], times: readonly WordTime[] = []) {
+  const length = sentence.text.length;
+  const anchors: (number | undefined)[] = spans.map(() => undefined);
+  let last = sentence.start;
+  for (const [k, word] of spans.entries()) {
+    if (k === 0) continue;
+    const to = spans[k + 1]?.from ?? length, inside = times.filter(t => t.from >= word.from && t.from < to).map(t => t.start);
+    const at = inside.length ? Math.min(...inside) : NaN;
+    // ASR drifts across sentence boundaries and reorders under substitutions; such a time is no evidence.
+    if (!Number.isFinite(at) || at < sentence.start - captionLimits.driftSeconds || at > sentence.end + captionLimits.driftSeconds) continue;
+    const clamped = Math.min(Math.max(at, sentence.start), sentence.end);
+    if (clamped < last) continue;
+    anchors[k] = last = clamped;
+  }
+  const aligned = anchors.filter(a => a !== undefined).length, timed = spans.length > 1 && aligned / (spans.length - 1) >= captionLimits.minCoverage;
+  const onsets: number[] = [];
+  for (const [k, word] of spans.entries()) {
+    if (k === 0) { onsets.push(sentence.start); continue; }
+    if (timed && anchors[k] !== undefined) { onsets.push(anchors[k]!); continue; }
+    if (!timed) { onsets.push(sentence.start + (sentence.end - sentence.start) * word.from / length); continue; }
+    let next = k + 1;
+    while (next < spans.length && anchors[next] === undefined) next++;
+    const fromChar = spans[k - 1]!.from, fromTime = onsets[k - 1]!;
+    const [toChar, toTime] = next < spans.length ? [spans[next]!.from, anchors[next]!] : [length, sentence.end];
+    onsets.push(fromTime + (toTime - fromTime) * (word.from - fromChar) / (toChar - fromChar));
+  }
+  return { onsets, timed };
+}
+/**
+ * Caption cues of at most two 40-character lines. Producer: measured sentence intervals plus the
+ * audit's aligned word times; a sentence without enough aligned words falls back to character
+ * interpolation, and the caller reports how many sentences were word-timed.
+ */
+export function captions(sentences: Sentence[], wordTimes: readonly (readonly WordTime[] | undefined)[] = []) {
   const entries: Sentence[] = [];
-  for (const sentence of sentences) {
+  let wordTimed = 0;
+  for (const [index, sentence] of sentences.entries()) {
     if (!text(sentence.text) || !Number.isFinite(sentence.start) || !Number.isFinite(sentence.end) || sentence.start < 0 || sentence.end <= sentence.start) throw new VideoError("INVALID_CUES", "captions require measured positive sentence intervals", 1);
-    // ponytail: measured sentences; long-caption splits interpolate by characters, not word alignment.
-    const wrap = (words: string[]) => {
-      const lines: string[] = []; let line = "";
-      for (const word of words) { if (line && line.length + word.length + 1 > 40) { lines.push(line); line = word; } else line += (line ? " " : "") + word; }
-      return line ? [...lines, line] : lines;
-    };
-    const lines = wrap(sentence.text.split(/\s+/)), words: string[][] = [];
-    for (let j = 0; j < lines.length; j += 2) words.push(lines.slice(j, j + 2).join(" ").split(" "));
-    // A short lone last line ("it.") would flash for a few frames: rebalance it with its predecessor into two ~equal cues.
-    if (words.length > 1 && wrap(words.at(-1)!).length === 1 && words.at(-1)!.join(" ").length < 20) {
-      const merged = [...words.at(-2)!, ...words.at(-1)!], size = (w: string[]) => w.join(" ").length;
-      let best = words.at(-2)!.length;
-      for (let k = 1; k < merged.length; k++) if (wrap(merged.slice(0, k)).length <= 2 && wrap(merged.slice(k)).length <= 2 && Math.abs(size(merged.slice(0, k)) - size(merged.slice(k))) < Math.abs(size(merged.slice(0, best)) - size(merged.slice(best)))) best = k;
-      words.splice(-2, 2, merged.slice(0, best), merged.slice(best));
+    const spans = [...sentence.text.matchAll(/\S+/g)].map(m => ({ from: m.index!, word: m[0] })), words = spans.map(s => s.word);
+    const { onsets, timed } = wordOnsets(sentence, spans, wordTimes[index]);
+    if (timed) wordTimed++;
+    const at = (k: number) => k < words.length ? onsets[k]! : sentence.end;
+    // Fewest cues first (1000 each), then phrase breaks, then no cue under the minimum or a lone short tail.
+    const best: { cost: number; from: number; lines: string[] }[] = [{ cost: 0, from: 0, lines: [] }];
+    for (let j = 1; j <= words.length; j++) {
+      for (let i = j - 1; i >= 0; i--) {
+        const cue = cueLines(words.slice(i, j));
+        if (!cue) break;
+        const whole = i === 0 && j === words.length, chars = words.slice(i, j).join(" ").length;
+        const cost = best[i]!.cost + 1000 + cue.cost + (j < words.length ? 2 * breakCost(words[j - 1]!) : 0)
+          + (!whole && at(j) - at(i) < captionLimits.minSeconds ? 300 : 0) + (!whole && chars < 20 ? 40 : 0);
+        if (!best[j] || cost < best[j]!.cost) best[j] = { cost, from: i, lines: cue.lines };
+      }
     }
-    const groups = words.map(w => wrap(w).join("\n"));
-    const total = groups.reduce((n, t) => n + t.length, 0); let consumed = 0;
-    for (const text of groups) { const start = sentence.start + (sentence.end - sentence.start) * consumed / total; consumed += text.length; entries.push({ start, end: sentence.start + (sentence.end - sentence.start) * consumed / total, text }); }
+    const cues: Sentence[] = [];
+    for (let j = words.length; j > 0; j = best[j]!.from) cues.unshift({ start: at(best[j]!.from), end: at(j), text: best[j]!.lines.join("\n") });
+    // ffmpeg-skill --min-duration: lengthen a short cue, never into the next cue's minimum or past the next sentence's start.
+    const limit = Math.max(sentence.end, sentences[index + 1]?.start ?? sentence.end);
+    for (const [k, cue] of cues.entries()) {
+      if (cue.end - cue.start >= captionLimits.minSeconds) continue;
+      const next = cues[k + 1], end = Math.min(cue.start + captionLimits.minSeconds, next ? next.end - captionLimits.minSeconds : limit);
+      if (end > cue.end) { cue.end = end; if (next) next.start = end; }
+    }
+    // Back-to-back one-word sentences ("Measure. Learn. Ship.") still flash: share one cue while it fits two lines.
+    const previous = entries.at(-1), merged = previous && cues.length === 1 && previous.end - previous.start < captionLimits.minSeconds && cues[0]!.start - previous.end < captionLimits.minSeconds ? cueLines(`${previous.text} ${cues[0]!.text}`.split(/\s+/)) : undefined;
+    if (merged) { previous!.text = merged.lines.join("\n"); previous!.end = cues[0]!.end; }
+    else entries.push(...cues);
   }
   return {
     srt: entries.map((e, i) => `${i + 1}\n${stamp(e.start)} --> ${stamp(e.end)}\n${e.text}`).join("\n\n") + "\n",
     vtt: "WEBVTT\n\n" + entries.map(e => `${stamp(e.start, ".")} --> ${stamp(e.end, ".")}\n${e.text}`).join("\n\n") + "\n",
+    wordTimed,
+    sentences: sentences.length,
   };
 }
 // Narration that is already peak-limited converges below -16 LUFS: the true-peak limiter eats each

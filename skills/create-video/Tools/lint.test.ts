@@ -18,6 +18,15 @@ test('upstream silence findings require validated external narration before supp
   expect(narratedHyperframesCheck(report,true)).toEqual({ok:true,craft:{ok:true,errorCount:0,warningCount:1,infoCount:0,findings:[{code:'dead_stretch',severity:'warning'}]},audio:{ok:true,errorCount:1,warningCount:0,infoCount:0,findings:[{code:'audio_missing',severity:'error'}]}});
   expect(report.craft.findings[0]!.code).toBe('film_silent');
 });
+test('audit word times keep only exact ASR matches, indexed into the authored sentence',()=>{
+  const sentences=[{beat:'a',sentence:1,text:'The HOA pays.',start:0,end:1},{beat:'a',sentence:2,text:'Owners vote today.',start:1.2,end:2.5}];
+  // Whisper heard "boat" for "vote" and spelled the acronym as letters; drift moved "Owners" before its sentence.
+  const {wordTimes}=analyzeAudio(sentences,[{text:'The',start:0,end:.1},{text:'H',start:.1,end:.2},{text:'O',start:.2,end:.3},{text:'A',start:.3,end:.4},{text:'pays.',start:.4,end:.9},{text:'Owners',start:1.1,end:1.5},{text:'boat',start:1.5,end:1.8},{text:'today.',start:1.8,end:2.4}],{HOA:'H O A'});
+  expect(wordTimes).toEqual([
+    [{from:0,to:3,start:0,end:.1},{from:4,to:7,start:.1,end:.4},{from:8,to:12,start:.4,end:.9}],
+    [{from:0,to:6,start:1.1,end:1.5},{from:12,to:17,start:1.8,end:2.4}],
+  ]);
+});
 test('narration feedback names the failing beat and authored sentence',()=>{
   const sentence={beat:'proof',sentence:2,text:'A database ID.',start:1,end:5};
   const findings=detectAudioFindings([sentence],[{text:'A',start:1,end:1.1},{text:'database',start:1.52,end:1.7},{text:'ID.',start:1.7,end:2}],{ID:'ID'});

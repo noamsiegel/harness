@@ -8,10 +8,11 @@ import { homedir, tmpdir } from "node:os";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { renderAxiScalar, renderAxiRows, renderAxiError } from "./axi-output.ts";
-import { VideoError, buildTimeline, captions, chapterMetadata, cheatSheetContent, chooseWatchHost, divergentTiles, exportEncoding, exportFrame, exportProfile, hash, loudnessMet, loudnessTarget, model, modelRevision, parseArgs, phononDirectory, planChapterRenders, processFailure, quickTimeCloseScript, renderWarnings, scriptError, projectDirectory, stamp, storyboardSamples, storyboardTime, validateManifest, validateVoice, voiceRevision, voices, whisperRuntime, type Manifest, type MeasuredBeat, type Timeline } from "./video-logic.ts"
+import { VideoError, buildTimeline, captions, chapterMetadata, cheatSheetContent, chooseWatchHost, divergentTiles, exportEncoding, exportFrame, exportProfile, hash, loudnessMet, loudnessTarget, model, modelRevision, parseArgs, phononDirectory, planChapterRenders, processFailure, quickTimeCloseScript, renderWarnings, scriptError, projectDirectory, stamp, storyboardSamples, storyboardTime, validateManifest, validateVoice, voiceRevision, voices, whisperRuntime, type Manifest, type MeasuredBeat, type Timeline, type WordTime } from "./video-logic.ts"
 import { auditProject, lintProject, narrationAuditMessage, rushedTails } from "./lint.ts";
 import { compose, validateScript } from "./compose.ts";
 import { feedback, captureFailure } from "./feedback.ts";
+import { scanExport, scanLimits } from "./content-scan.ts";
 import { commonInitialismReadiness, pronounceCommand, projectPronunciations, projectPronunciationRules, pronunciationSignature } from "./pronounce.ts";
 import { localRemovals } from "./cleanup.ts";
 import { longSentences } from "./video-logic.ts";
@@ -379,6 +380,15 @@ export async function verifyFrames(root: string, m: Manifest, timeline: Timeline
   }
   return { samples: times.length, passed: true };
 }
+/** Producer: the audit's aligned Whisper words, valid only for the exact narration WAV it transcribed. */
+async function auditWordTimes(root: string, timeline: Timeline): Promise<{ words: (WordTime[] | undefined)[]; reason: string }> {
+  const path = join(root, ".cache/audio-audit/word-times.json"), sentences = timeline.beats.flatMap(b => b.sentences);
+  if (!existsSync(path)) return { words: [], reason: `no audit word times; run ${TOOL} audit before export` };
+  const record = object(await json(path));
+  if (record.narration_sha256 !== await digest(join(root, timeline.audio))) return { words: [], reason: `audit word times describe older narration; rerun ${TOOL} audit` };
+  const rows = Array.isArray(record.sentences) ? record.sentences.map(object) : [];
+  return { words: sentences.map((s, i) => rows[i]?.text === s.text && Array.isArray(rows[i]!.words) ? rows[i]!.words as WordTime[] : undefined), reason: "" };
+}
 async function exportVideo(root: string, m: Manifest, flags: Record<string, string>) {
   const profile = exportProfile(flags.profile), timeline = await currentTimeline(root, m), started = performance.now();
   const record = await render(root, timeline), cache = join(root, ".cache/export"), dist = join(root, "dist"), stem = `${m.id}-${profile.name}`;
@@ -389,7 +399,10 @@ async function exportVideo(root: string, m: Manifest, flags: Record<string, stri
   else audioInput.push("-map", "0:a:0");
   await run(root, [...audioInput, "-t", String(timeline.total_seconds), "-ar", "48000", "-c:a", "pcm_s24le", mixed], log);
   const loudness = await normalize(root, mixed, normalized, log);
-  const sidecars = captions(timeline.beats.flatMap(b => b.sentences));
+  const sentences = timeline.beats.flatMap(b => b.sentences), wordTimes = await auditWordTimes(root, timeline);
+  const sidecars = captions(sentences, wordTimes.words);
+  const captionTiming = sidecars.wordTimed === sidecars.sentences ? `word-timed ${sidecars.wordTimed}/${sidecars.sentences} sentences`
+    : `word-timed ${sidecars.wordTimed}/${sidecars.sentences} sentences; character-interpolated otherwise: ${wordTimes.reason || "too few aligned ASR words in those sentences"}`;
   await writeFile(join(dist, `${stem}.srt`), sidecars.srt);
   await writeFile(join(dist, `${stem}.vtt`), sidecars.vtt);
   await writeFile(join(dist, `${stem}-transcript.txt`), `${timeline.chapters.map(c => `Chapter: ${c.title} [${stamp(c.start, ".")}]\n${m.beats.filter(b => b.chapter === c.id).map(b => `[${stamp(timeline.beats.find(t => t.id === b.id)!.start, ".")} | ${b.id}]\n${b.narration.join(" ")}`).join("\n\n")}`).join("\n\n")}\n`);
@@ -418,13 +431,20 @@ async function exportVideo(root: string, m: Manifest, flags: Record<string, stri
   })) throw new VideoError("EXPORT_VERIFICATION", "MP4 chapters differ from measured timeline", 1);
   const cheatsheet = await exportCheatSheet(root, m, `${stem}.mp4`);
   const frameCheck = await verifyFrames(root, m, timeline, temporary, info);
+  // The delivered bytes, not the render: a blank chapter, stray frame or narration dropout stops here, before dist changes.
+  const contentScan = await scanExport(temporary, root, sentences);
+  await save(join(cache, "content-scan.json"), contentScan);
+  if (!contentScan.passed) {
+    const first = contentScan.findings[0]!;
+    throw new VideoError("EXPORT_CONTENT", `${contentScan.findings.length} content findings in the export; first: ${first.kind} ${first.start.toFixed(2)}-${first.end.toFixed(2)}s, ${first.detail}`, 1, { report: ".cache/export/content-scan.json", inspect: relative(root, temporary), dist: "previous MP4 left unchanged" });
+  }
   if (await sourceKey(root, timeline) !== record.source_key) throw new VideoError("PROJECT_CHANGED", "composition sources changed during export; rerun export", 1);
   await rename(temporary, output);
   await run(root, ["ffmpeg", "-y", "-v", "error", "-ss", String(storyboardTime(timeline.beats[0]!)), "-i", output, "-frames:v", "1", join(dist, `${stem}-poster.png`)], log);
   const versions = { hyperframes: await capture([hyperframes(root), "--version"], root), ptts: await capture([python, "-c", "import importlib.metadata;print(importlib.metadata.version('ptts'))"], root), ffmpeg: (await capture(["ffmpeg", "-version"], root)).split("\n")[0] };
   const elapsed_seconds = Number(((performance.now() - started) / 1000).toFixed(2));
-  await save(join(dist, `${stem}-provenance.json`), { profile: profile.name, ...(m.privacy ? { privacy: { mode: m.privacy.mode } } : {}), elapsed_seconds, render_elapsed_seconds: record.cached ? 0 : record.elapsed_seconds, chapter_renders: record.chapters.map(c => ({ id: c.id, status: c.status, frames: c.frames, source_key: c.source_key, artifact_sha256: c.artifact_sha256, elapsed_seconds: c.status === "reused" ? 0 : c.elapsed_seconds })), encoding: fallback.mode === "budget" ? "two-pass-budget" : fullSize ? "chapter-crf19-stream-copy" : "quality-crf19", quality_bytes: qualityBytes, chapters: timeline.chapters, loudness, review: "human audiovisual approval pending; extracted frames are not listening", manifest_sha256: await digest(join(root, "video.json")), timeline_sha256: await digest(join(root, "timeline.json")), source_key: record.source_key, render_sha256: record.artifact_sha256, narration_sha256: await digest(join(root, timeline.audio)), artifact_sha256: await digest(output), probe: info, frame_check: frameCheck, narration: { model, revision: modelRevision, voice_revision: voiceRevision, voice: m.voice, duration_delta: voices[m.voice] }, versions, uploaded: false });
-  scalar("export", "ok", { profile: profile.name, artifact: relative(root, output), cheatsheet: cheatsheet ? `dist/${cheatsheet}` : "none (needs screen shots with step, a mistakes shot or a checklist shot)", video: `${info.width}x${info.height} 30fps ${info.duration.toFixed(3)}s`, bytes: info.bytes, integrated_lufs: loudness.integrated_lufs, true_peak_dbtp: loudness.true_peak_dbtp, render_elapsed_seconds: record.cached ? 0 : Number(record.elapsed_seconds), elapsed_seconds, uploaded: false }, [`watch --profile ${profile.name}`]);
+  await save(join(dist, `${stem}-provenance.json`), { profile: profile.name, ...(m.privacy ? { privacy: { mode: m.privacy.mode } } : {}), elapsed_seconds, render_elapsed_seconds: record.cached ? 0 : record.elapsed_seconds, chapter_renders: record.chapters.map(c => ({ id: c.id, status: c.status, frames: c.frames, source_key: c.source_key, artifact_sha256: c.artifact_sha256, elapsed_seconds: c.status === "reused" ? 0 : c.elapsed_seconds })), encoding: fallback.mode === "budget" ? "two-pass-budget" : fullSize ? "chapter-crf19-stream-copy" : "quality-crf19", quality_bytes: qualityBytes, chapters: timeline.chapters, loudness, review: "human audiovisual approval pending; extracted frames are not listening", manifest_sha256: await digest(join(root, "video.json")), timeline_sha256: await digest(join(root, "timeline.json")), source_key: record.source_key, render_sha256: record.artifact_sha256, narration_sha256: await digest(join(root, timeline.audio)), artifact_sha256: await digest(output), probe: info, frame_check: frameCheck, content_scan: { passed: true, frames: contentScan.frames, audio_windows: contentScan.windows, limits: scanLimits }, captions: { timing: captionTiming, word_timed_sentences: sidecars.wordTimed, sentences: sidecars.sentences, source: wordTimes.reason ? null : ".cache/audio-audit/word-times.json" }, narration: { model, revision: modelRevision, voice_revision: voiceRevision, voice: m.voice, duration_delta: voices[m.voice] }, versions, uploaded: false });
+  scalar("export", "ok", { profile: profile.name, artifact: relative(root, output), cheatsheet: cheatsheet ? `dist/${cheatsheet}` : "none (needs screen shots with step, a mistakes shot or a checklist shot)", video: `${info.width}x${info.height} 30fps ${info.duration.toFixed(3)}s`, bytes: info.bytes, integrated_lufs: loudness.integrated_lufs, true_peak_dbtp: loudness.true_peak_dbtp, render_elapsed_seconds: record.cached ? 0 : Number(record.elapsed_seconds), captions: captionTiming, content_scan: `passed (${contentScan.frames} frames, ${contentScan.windows} audio windows)`, elapsed_seconds, uploaded: false }, [`watch --profile ${profile.name}`]);
 }
 const watchSshOptions = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=5"];
 /** Read HID activity only; importing this module never opens a player or copies an export. */
@@ -439,9 +459,9 @@ export async function readWatchIdle(host?: string): Promise<number | null> {
 async function watchExport(root: string, m: Manifest, flags: Record<string, string>) {
   const profile = exportProfile(flags.profile), file = join(root, "dist", `${m.id}-${profile.name}.mp4`);
   if (!existsSync(file)) throw new VideoError("EXPORT_MISSING", `no ${profile.name} export: ${relative(root, file)}`, 1, { next: `${TOOL} export --profile ${profile.name}` });
-  // Only an export whose frames matched HyperFrames' snapshot reaches the reviewer.
+  // Only an export whose frames matched HyperFrames' snapshot and whose content scan passed reaches the reviewer.
   const provenancePath = join(root, "dist", `${m.id}-${profile.name}-provenance.json`), provenance = existsSync(provenancePath) ? object(await json(provenancePath)) : {};
-  if (object(provenance.frame_check ?? {}).passed !== true || provenance.artifact_sha256 !== await digest(file)) throw new VideoError("EXPORT_UNVERIFIED", `${relative(root, file)} has no passing frame check for these bytes`, 1, { next: `${TOOL} export --profile ${profile.name}` });
+  if (object(provenance.frame_check ?? {}).passed !== true || object(provenance.content_scan ?? {}).passed !== true || provenance.artifact_sha256 !== await digest(file)) throw new VideoError("EXPORT_UNVERIFIED", `${relative(root, file)} has no passing frame check and content scan for these bytes`, 1, { next: `${TOOL} export --profile ${profile.name}` });
   // ponytail: QuickTime is the macOS handoff player; add another platform only when it has a caller.
   if (process.platform !== "darwin") throw new VideoError("UNSUPPORTED_PLATFORM", `open ${file} in a video player`, 1);
   const hosts = (await skillConfig()).watchHosts ?? [];

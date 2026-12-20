@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { readFile, readdir, mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { VideoError, cueTime, whisperRuntime, type Cue, type Manifest, type Timeline } from './video-logic.ts';
+import { VideoError, cueTime, hash, whisperRuntime, type Cue, type Manifest, type Timeline, type WordTime } from './video-logic.ts';
 import { composeLists, validateCompose, type ComposeManifest } from './compose.ts';
 
 export type Finding = {rule: number | 'hyperframes'; time: number | null; selector: string; message: string};
@@ -485,7 +485,15 @@ export function detectAudioFindings(sentences:readonly AudioSentence[],words:rea
     }
     base+=authored.length;
   }
-  return {findings:findings.sort((a,b)=>a.time-b.time||a.issue.localeCompare(b.issue)),calibration};
+  // Exact matches only: a substituted ASR word times a different word. Offsets index the authored sentence text.
+  const wordTimes=parts.map(()=>[] as WordTime[]);
+  for(const [at,e] of expected.entries()){
+    const heard=aligned.get(at);
+    if(heard===undefined||!matches(e.normal,lexical[heard]!.normal))continue;
+    const token=parts[e.sentence]![e.part]!;
+    wordTimes[e.sentence]!.push({from:token.start,to:token.end,start:words[lexical[heard]!.first]!.start,end:words[lexical[heard]!.last]!.end});
+  }
+  return {findings:findings.sort((a,b)=>a.time-b.time||a.issue.localeCompare(b.issue)),calibration,wordTimes};
 }
 
 export async function auditProject(root:string,manifest:Manifest,timeline:Timeline,rules:Record<string,PronunciationRule>={}){
@@ -514,6 +522,8 @@ export async function auditProject(root:string,manifest:Manifest,timeline:Timeli
   const words=await transcribe(audio,cache);
   const sentences=timeline.beats.flatMap(beat=>beat.sentences.map((s,i)=>({...s,beat:beat.id,sentence:i+1})));
   const initial=detectAudioFindings(sentences,words,manifest.pronounce,undefined,rules);
+  // Export times caption cues from these; the narration digest proves which WAV they describe.
+  await writeFile(join(cache,'word-times.json'),JSON.stringify({narration_sha256:hash(await readFile(audio)),engine:'whisper',model:'small.en',sentences:sentences.map((s,i)=>({beat:s.beat,sentence:s.sentence,text:s.text,words:initial.wordTimes[i]}))})+'\n');
   const candidates=new Map(initial.findings.map(f=>[`${f.beat}:${f.sentence}`,sentences.find(s=>s.beat===f.beat&&s.sentence===f.sentence)!]));
   const findings:AudioFinding[]=[];
   for(const sentence of candidates.values()){
