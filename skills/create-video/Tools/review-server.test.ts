@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtemp, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { serveReview } from "./review-server.ts";
+import { byteRange, serveReview } from "./review-server.ts";
 import { reviewBatch, type ReviewData } from "./review-page.ts";
 import { runReviewCli } from "./review-outbox.ts";
 import { parseArgs } from "./video-logic.ts";
@@ -62,8 +62,26 @@ test("an open review pins its export across replacement and refuses in-place mut
     expect(await (await fetch(media)).text()).toBe("previous cut");
     const partial = await fetch(media, { headers: { Range: "bytes=0-3" } });
     expect(partial.status).toBe(206);
+    expect(partial.headers.get("content-range")).toBe("bytes 0-3/12");
     expect(await partial.text()).toBe("prev");
+    // Every request reads from its own offset: repeated and out-of-order ranges return the pinned bytes.
+    const tail = await fetch(media, { headers: { Range: "bytes=-3" } });
+    expect([tail.status, await tail.text()]).toEqual([206, "cut"]);
+    expect(await (await fetch(media)).text()).toBe("previous cut");
+    expect((await fetch(media, { headers: { Range: "bytes=50-" } })).status).toBe(416);
     await writeFile(join(root, "old.mp4"), "modified original cut");
     expect((await fetch(media)).status).toBe(409);
   } finally { await review.close(); await rm(root, { recursive: true, force: true }); }
+});
+
+test("byte ranges follow RFC 9110 single-range semantics", () => {
+  expect(byteRange(null, 10)).toBeNull();
+  expect(byteRange("bytes=2-4", 10)).toEqual({ start: 2, end: 4 });
+  expect(byteRange("bytes=7-", 10)).toEqual({ start: 7, end: 9 });
+  expect(byteRange("bytes=-4", 10)).toEqual({ start: 6, end: 9 });
+  expect(byteRange("bytes=-40", 10)).toEqual({ start: 0, end: 9 });
+  expect(byteRange("bytes=8-40", 10)).toEqual({ start: 8, end: 9 });
+  expect(byteRange("bytes=10-", 10)).toBe("invalid");
+  expect(byteRange("bytes=5-2", 10)).toBe("invalid");
+  expect(byteRange("bytes=0-1,4-5", 10)).toBeNull();
 });

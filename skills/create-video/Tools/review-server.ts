@@ -1,14 +1,42 @@
 import { readFile } from "node:fs/promises";
-import { closeSync, fstatSync, openSync } from "node:fs";
+import { closeSync, fstatSync, openSync, readSync } from "node:fs";
 import { basename } from "node:path";
 import { enqueueReview, validReviewBatch } from "./review-outbox.ts";
 import { locate, reviewPage, type ReviewData } from "./review-page.ts";
+
+/** Stream bytes [start, end] of an open descriptor with positional reads, so every response
+ * starts at its own offset. Reusing one descriptor-backed Bun.file across responses hangs on
+ * the second request in Bun 1.4.5: the shared file offset is already at EOF. */
+function readRange(descriptor: number, start: number, end: number) {
+  let position = start;
+  return new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (position > end) return controller.close();
+      const chunk = new Uint8Array(Math.min(1 << 20, end - position + 1));
+      const read = readSync(descriptor, chunk, 0, chunk.length, position);
+      if (read === 0) return controller.close();
+      position += read;
+      controller.enqueue(read === chunk.length ? chunk : chunk.subarray(0, read));
+    },
+  });
+}
+
+/** One satisfiable `bytes=` range of a file of `size` bytes: null for no or unsupported Range, "invalid" for 416. */
+export function byteRange(header: string | null, size: number): { start: number; end: number } | null | "invalid" {
+  if (!header) return null;
+  const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
+  if (!match || (!match[1] && !match[2])) return null;
+  let start: number, end: number;
+  if (!match[1]) { const suffix = Number(match[2]); if (!suffix) return "invalid"; start = Math.max(0, size - suffix); end = size - 1; }
+  else { start = Number(match[1]); end = match[2] ? Math.min(Number(match[2]), size - 1) : size - 1; }
+  return start > end || start >= size ? "invalid" : { start, end };
+}
 
 /** Dedicated review transport. lint.ts's temporary render server has no review/write lifecycle. */
 export function serveReview(project: string, data: ReviewData, videoPath: string, idleMs = 30 * 60 * 1000) {
   // Pin the opened export without copying a large MP4. A later export replaces its pathname,
   // but an existing review must keep playing these bytes, never silently switch cuts.
-  const descriptor = openSync(videoPath, "r"), initial = fstatSync(descriptor), media = Bun.file(descriptor);
+  const descriptor = openSync(videoPath, "r"), initial = fstatSync(descriptor);
   let released = false;
   function release() { if (!released) { released = true; closeSync(descriptor); } }
   const prefix = "/" + crypto.randomUUID() + "/";
@@ -30,7 +58,15 @@ export function serveReview(project: string, data: ReviewData, videoPath: string
         touched = Date.now();
         const current = fstatSync(descriptor);
         if (current.mtimeMs !== initial.mtimeMs || current.size !== initial.size) return new Response("Export modified in place; rerun watch", { status: 409, headers });
-        return new Response(media, { headers: { ...headers, "Content-Type": "video/mp4" } });
+        const size = initial.size, range = byteRange(request.headers.get("range"), size);
+        const mediaHeaders = { ...headers, "Content-Type": "video/mp4", "Accept-Ranges": "bytes" };
+        if (range === "invalid") return new Response(null, { status: 416, headers: { ...mediaHeaders, "Content-Range": `bytes */${size}` } });
+        const { start, end } = range ?? { start: 0, end: size - 1 };
+        const length = Math.max(0, end - start + 1);
+        const body = request.method === "HEAD" || length === 0 ? null : readRange(descriptor, start, end);
+        return range
+          ? new Response(body, { status: 206, headers: { ...mediaHeaders, "Content-Length": String(length), "Content-Range": `bytes ${start}-${end}/${size}` } })
+          : new Response(body, { headers: { ...mediaHeaders, "Content-Length": String(length) } });
       }
       if (request.method === "POST" && route === "heartbeat" && request.headers.get("origin") === origin) {
         touched = Date.now(); return new Response(null, { status: 204, headers });
