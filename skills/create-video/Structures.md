@@ -31,7 +31,7 @@ Select structure separately from tone and depth. Default visuals are Apple Devel
 - Must contain: real number with measurement provenance if available, concrete failure story, affected actor/workflow, input -> routing/state change -> consequence. Distinguish what happens from what is guaranteed. When numbers are unavailable, use verified qualitative stakes and say what remains unknown.
 - Timing: for videos longer than 2 min, cap these first five beats at 30 s and reallocate saved time to the scenario. For short videos, title/what/why/affected remain inside 30 s. Ratios never justify a minute of preamble.
 - Fit: default for technical explanations. Layering permits a standalone 60-90 s model followed by optional chapters; mechanisms must not be prerequisites for the overview's conclusion.
-- Sources: Mehul Mohan, [LLM Internals Explained](https://www.youtube.com/watch?v=CwTeSDZSUxM), 2026-02-09; [Diataxis: explanation](https://diataxis.fr/explanation/), accessed 2026-11-24. Title/why/affected ordering is the reviewer's requirement, not a quotation of those sources.
+- Sources: Mehul Mohan, [LLM Internals Explained](https://www.youtube.com/watch?v=CwTeSDZSUxM), 2026-02-09; [Diataxis: explanation](https://diataxis.fr/explanation/), accessed 2026-11-24. Title/why/affected ordering is this skill's editorial rule, not a quotation of those sources.
 
 ## S4. Before-after-bridge: problem -> desirable result -> causal bridge
 

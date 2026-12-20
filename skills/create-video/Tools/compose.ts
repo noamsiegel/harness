@@ -12,7 +12,7 @@ export type Shot = { layout: string; title?: string; cast?: string[]; at?: Cue; 
 export type ComposeManifest = Omit<Manifest, "beats"> & { subject?: string; cast?: Record<string, { name: string; label?: string; status?: Status; evidence?: (string | Evidence)[] }>; beats: (Omit<Manifest["beats"][number], "shots"> & { shots: Shot[] })[] };
 type Input = Record<string, unknown>;
 const fail = (path: string, message: string): never => { throw new VideoError("INVALID_SHOTS", `${path}: ${message}`); };
-// the reviewer, 2026-11-26: the first 20 seconds had nothing going on; show the subject by 6 s.
+// Show the subject by 6 s instead of holding a title while narration explains.
 const MAX_OPENING_TITLE_SECONDS = 6;
 const metaLabelPatterns = [
   /\bsynthetic\s+(?:narration|voice)\b/i, // Explicit voice-production disclosure, not "synthetic data".

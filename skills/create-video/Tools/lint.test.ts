@@ -47,7 +47,7 @@ test('audio audit detects lexical gaps, dragged words, inserted breaks and acron
   expect(detectAudioFindings([{...sentence,text:'A database. ID.'}],[{text:'A',start:1,end:1.1},{text:'database.',start:1.1,end:1.4},{text:'ID.',start:1.4,end:1.7}],{ID:'ID'})).toEqual([]);
   expect(detectAudioFindings([{...sentence,text:'ID.',start:0,end:1},{...sentence,sentence:3,text:'ID.',start:2,end:3}],[{text:'ID.',start:0,end:.6},{text:'ID.',start:2,end:2.6}],{ID:'ID'})).toEqual([]);
   expect(()=>detectAudioFindings([sentence],[{text:'ID',start:NaN,end:1}])).toThrow('ASR words');
-  // the reviewer judged "A." then "I" with no gap natural (2026-11-30); a period on the final letter or an audible gap still fails.
+  // "A." then "I" with no gap is valid; a period on the final letter or an audible gap still fails.
   expect(detectAudioFindings([{...sentence,text:'An AI researcher.',start:0,end:2}],[{text:'An',start:0,end:.2},{text:'A.',start:.2,end:.4},{text:'I',start:.4,end:.6},{text:'researcher.',start:.6,end:1}],{AI:'A I'})).toEqual([]);
   expect(detectAudioFindings([{...sentence,text:'An AI researcher.',start:0,end:2}],[{text:'An',start:0,end:.2},{text:'A',start:.2,end:.4},{text:'I.',start:.4,end:.6},{text:'researcher.',start:.6,end:1}],{AI:'A I'})[0]!.issue).toContain('break:');
   expect(detectAudioFindings([{...sentence,text:'An AI researcher.',start:0,end:2}],[{text:'An',start:0,end:.2},{text:'A.',start:.2,end:.4},{text:'I',start:.9,end:1.1},{text:'researcher.',start:1.1,end:1.5}],{AI:'A I'})[0]!.issue).toContain('gap:');

@@ -477,8 +477,10 @@ async function watchExport(root: string, m: Manifest, flags: Record<string, stri
     }));
   }
   const player = quickTime ? "QuickTime Player" : "review page (default browser)", review = "human audiovisual approval pending until the reviewer reports a verdict";
-  // ponytail: macOS `open` is the handoff; add another platform only when it has a caller.
-  if (process.platform !== "darwin") throw new VideoError("UNSUPPORTED_PLATFORM", `open ${page || file} yourself`, 1);
+  if (process.platform !== "darwin") {
+    scalar("watch", "manual review", { player: page ? "review page" : "MP4", artifact: resolve(file), ...(page ? { page: resolve(page) } : {}), instruction: "The reviewer must open the exported MP4 or review page themselves, watch and listen, then report an explicit audiovisual verdict.", review });
+    return;
+  }
   const hosts = (await skillConfig()).watchHosts ?? [];
   const details: Record<string, string | number> = {};
   if (hosts.length) {
@@ -651,7 +653,7 @@ function help(command: string) {
   }
   scalar("usage", `${TOOL} [--project DIR] ${command === "home" ? "<verb>" : command}`, {
     verbs: `new <slug> [--dir PROJECT_DIR] [--voice ${Object.keys(voices).join("|")}] [--title TEXT] [--example]; check; kit [refresh]; script; capture [--only id,id]; lint; audit; narrate; compose; storyboard [--at settle|start]; export [--profile drive|pr|master]; watch [--profile drive|pr|master] [--player page|quicktime]; cleanup [--dry-run]`,
-    defaults: "new_dir=~/Videos/explainers/<slug>; voice=trevor; project=cwd; storyboard=settle; export=master; watch=review page (dist/<id>-<profile>-review.html) in the default browser on macOS",
+    defaults: "new_dir=~/Videos/explainers/<slug>; voice=trevor; project=cwd; storyboard=settle; export=master; watch=review page (dist/<id>-<profile>-review.html), opened automatically on macOS; elsewhere prints absolute paths for manual audiovisual review",
     setup: "new copies the pinned project without installing; run bun install --frozen-lockfile && ./node_modules/.bin/hyperframes browser ensure in the project; check prints the explicit shared Phonon setup command",
     environment: "CREATE_VIDEO_HOME overrides the default project parent; XDG_DATA_HOME selects the shared Phonon data root; telemetry disabled on every HyperFrames subprocess",
     feedback: 'feedback "<problem> -> <fix>" [--kind friction|missing|bug|none]; feedback --list [--all] [--since 7d]; feedback --resolve ID --note TEXT',

@@ -300,9 +300,9 @@ export function exportEncoding(bytes: number | undefined, maxBytes: number, seco
   return { mode: "budget" as const, bitrate };
 }
 
-// `open` on a path QuickTime already shows only focuses the old window, and a re-export
-// (rsync/rename) replaces the inode, so the reviewer reviewed a stale cut (2026-12-02). Close any
-// QuickTime document for this file first. `suffix` matches the path's tail so `~` works remotely.
+// `open` on a path QuickTime already shows only focuses the old window; re-export
+// (rsync/rename) replaces the inode, so close the stale document before reopening.
+// `suffix` matches the path's tail so `~` works remotely.
 export function quickTimeCloseScript(suffix: string): string[] {
   if (!/^[\w./-]+$/.test(suffix)) throw new VideoError("INVALID_PATH", `unsafe QuickTime path: ${suffix}`, 1);
   return ["osascript",

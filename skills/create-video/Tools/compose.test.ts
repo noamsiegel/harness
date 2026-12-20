@@ -434,7 +434,7 @@ test("case-file schema validates subject, evidence, updates and hypothetical saf
   const m=base();
   expect(()=>validateCompose({...m,subject:undefined})).toThrow(/subject: required/);
   expect(()=>validateCompose({...m,cast:{home:{name:"Home",status:{label:"needs_agent",code:"needs_agent"}}}})).toThrow(/plain-language label/);
-  // A status label alone is enough; the code is only needed where a board matches it (the reviewer, 2026-12-02: "reviewing" under "In review" is noise).
+  // A status label alone is enough; a code is needed only where a board matches it.
   expect(()=>validateCompose({...m,cast:{home:{name:"Home",status:{label:"In review"}}}})).not.toThrow();
   expect(()=>validateCompose({...m,cast:{home:{name:"Home",status:{label:"In review",code:"Bad Code"}}}})).toThrow(/lowercase safe identifier/);
   expect(()=>validateCompose(input({layout:"title",title:"Claim",castUpdate:[{cast:"missing",at:{sentence:0},add:["Record"]}]}))).toThrow(/unknown cast/);
