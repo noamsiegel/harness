@@ -48,8 +48,9 @@ jobs:
           WRANGLER_SEND_METRICS: "false"
         run: |
           bun install --frozen-lockfile
+          (cd ../document-starter && bun install --frozen-lockfile)
           bun run typecheck
           bun test ../test
           bunx --no-install playwright install chromium
-          (cd ../document-starter && bun install --frozen-lockfile && bun run build)
+          (cd ../document-starter && bun run build)
           bunx --no-install playwright test --config scripts/playwright.config.ts

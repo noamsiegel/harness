@@ -89,10 +89,11 @@ The export map is JSON with values such as `$item.key`, `$answer.fields`, `$emai
 
 Install once while dependency access is available. The commands below then run without cloud access, live upstream comparisons or real data. Set `WRANGLER_SEND_METRICS=false` to disable Wrangler telemetry.
 
-From `Tools/app`:
+From `Tools/app` (the app typecheck includes browser-check scripts that import the document starter's dependencies, so install both first):
 
 ```sh
 bun install --frozen-lockfile
+(cd ../document-starter && bun install --frozen-lockfile)
 WRANGLER_SEND_METRICS=false bun run typecheck
 bun test ../test
 ```
@@ -103,10 +104,7 @@ The browser checks use the installed Playwright Chromium, not a personal profile
 
 ```sh
 bunx --no-install playwright install chromium
-cd ../document-starter
-bun install --frozen-lockfile
-bun run build
-cd ../app
+(cd ../document-starter && bun run build)
 WRANGLER_SEND_METRICS=false bunx --no-install playwright test --config scripts/playwright.config.ts
 ```
 
