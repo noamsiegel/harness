@@ -1,0 +1,2 @@
+{"key":"rule-1","label":"Collect rainwater","choices":["agree","disagree","other"]}
+{"key":"question-1","label":"Choose a planting day","schema":{"type":"object","properties":{"choice":{"type":"string","enum":["Saturday","Sunday"]},"comment":{"type":"string"}},"required":["choice"],"additionalProperties":false}}

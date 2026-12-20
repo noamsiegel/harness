@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.node.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.worker.tsbuildinfo",
+    "types": ["./worker-configuration.d.ts", "vite/client"],
+    // Vite bundles the Worker, so resolve imports the way it does.
+    "module": "esnext",
+    "moduleResolution": "bundler"
+  },
+  "include": ["worker"]
+}

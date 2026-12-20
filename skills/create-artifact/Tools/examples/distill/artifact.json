@@ -1,0 +1,13 @@
+{
+  "id": "synthetic-review-distill",
+  "title": "Synthetic ledger line review",
+  "layout": { "facts": [{ "path": "description", "label": "Ledger line" }, { "path": "context", "label": "Context" }] },
+  "form": { "choose": true, "fields": [
+    { "key": "outcome", "type": "json", "from_choice": "outcome", "required": true, "schema": {
+      "type": "object", "additionalProperties": false,
+      "properties": { "recordable": { "type": "boolean", "title": "Record?" }, "reason": { "type": ["string", "null"], "title": "Reason" } },
+      "required": ["recordable", "reason"]
+    } },
+    { "key": "note", "type": "textarea", "label": "Note" }
+  ] }
+}

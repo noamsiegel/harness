@@ -1,0 +1,12 @@
+{
+  "artifact": "$artifact_id",
+  "key": "$item.key",
+  "label": "$item.label",
+  "recorder": "$email",
+  "recorded_at": "$created_at",
+  "answer_id": "$answer_id",
+  "round": "$round",
+  "choice": "$answer.fields.choice",
+  "notes": "$answer.fields.notes",
+  "other": "$answer.fields.other"
+}

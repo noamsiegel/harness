@@ -1,0 +1,11 @@
+// Local emulation only. Separate publisher input: wrangler.publisher.example.jsonc.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "artifacts",
+  "main": "worker/main.ts",
+  "compatibility_date": "2026-11-23",
+  "assets": { "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
+  "d1_databases": [{ "binding": "DB", "database_name": "artifacts-local", "database_id": "local-dev" }],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "artifacts-local" }],
+  "vars": { "ACCESS_AUD": "local-dev-aud", "ADMINS": "dev@example.com", "ALLOWED_DOMAINS": "example.com" }
+}

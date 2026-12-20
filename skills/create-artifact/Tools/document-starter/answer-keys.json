@@ -1,0 +1,22 @@
+[
+  {
+    "key": "grouping",
+    "label": "How should we group garden work?",
+    "choices": [
+      "By bed",
+      "By task",
+      "Other",
+      "Not decided"
+    ]
+  },
+  {
+    "key": "watering",
+    "label": "Who confirms watering?",
+    "choices": [
+      "Weekly rota",
+      "One steward",
+      "Other",
+      "Not decided"
+    ]
+  }
+]

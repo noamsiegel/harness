@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "target": "ES2022", "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext", "moduleResolution": "bundler", "jsx": "react-jsx",
+    "strict": true, "skipLibCheck": true, "noEmit": true,
+    "allowImportingTsExtensions": true, "types": ["bun", "vite/client"],
+    "paths": {
+      "@/*": ["../app/src/*"],
+      "@/components/ui/toggle": ["./src/components/ui/toggle.tsx"],
+      "@artifact-sdk": ["../app/sdk/document.ts"],
+      "react": ["./node_modules/@types/react"],
+      "react/*": ["./node_modules/@types/react/*"]
+    }
+  },
+  "include": ["src", "scripts", "vite.config.ts"]
+}

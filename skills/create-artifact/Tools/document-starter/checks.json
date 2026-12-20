@@ -1,0 +1,8 @@
+{
+  "terms": [{ "pattern": "\\blorem ipsum\\b", "flags": "gi", "reason": "Replace filler text with the actual explanation." }],
+  "privacy": [
+    { "pattern": "[a-z0-9._%+-]+@(?!example\\.(?:com|org)\\b)[a-z0-9.-]+\\.[a-z]{2,}", "flags": "gi", "reason": "No personal email addresses." },
+    { "pattern": "\\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\b", "flags": "gi", "reason": "No source record identifiers." },
+    { "pattern": "\\b(?:account|check)\\s*(?:number|#)\\s*[:#]?\\s*\\d{3,}", "flags": "gi", "reason": "No account or check numbers." }
+  ]
+}

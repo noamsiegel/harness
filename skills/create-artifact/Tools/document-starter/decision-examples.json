@@ -1,0 +1,6 @@
+[
+  { "key": "options", "title": "How should we group garden work?", "choices": ["By bed", "By task"] },
+  { "key": "binary", "title": "Should we replace the damaged hose?", "choices": ["Yes", "No"] },
+  { "key": "confirm", "title": "Keep the agreed watering rota?", "choices": ["Confirmed", "Reopened"] },
+  { "key": "field", "title": "Confirm the seed order amount", "choices": ["Confirmed"], "source": { "file": "quote.html", "label": "Fabricated order quote", "page": 1, "text": "Final seed order: $24.00. Superseded draft: $42.00." } }
+]

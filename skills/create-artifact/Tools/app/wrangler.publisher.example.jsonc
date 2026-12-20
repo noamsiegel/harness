@@ -1,0 +1,24 @@
+// Interface input for a separate publisher, never the local Vite config.
+// Resolve every placeholder from trusted private target configuration.
+// Private publisher target record: access_app_id="<ACCESS_APP_ID>"; viewer_emails=["<VIEWER_EMAIL>"].
+// Access app ID/policy are not Wrangler variables.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "<WORKER_NAME>",
+  "account_id": "<ACCOUNT_ID>",
+  "main": "dist/artifacts/index.js",
+  "compatibility_date": "2026-11-23",
+  "assets": {
+    "directory": "dist/client",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [{ "binding": "DB", "database_name": "<D1_NAME>", "database_id": "<D1_ID>" }],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "<R2_NAME>" }],
+  "vars": {
+    "TEAM_DOMAIN": "<ACCESS_ISSUER_URL>",
+    "ACCESS_AUD": "<ACCESS_APP_AUDIENCE>",
+    "ADMINS": "<ADMIN_EMAILS_CSV>",
+    "ALLOWED_DOMAINS": "<ALLOWED_EMAIL_DOMAINS_CSV>"
+  }
+}

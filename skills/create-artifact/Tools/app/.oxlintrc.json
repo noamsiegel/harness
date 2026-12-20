@@ -1,0 +1,105 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "ignorePatterns": [".agents/**"],
+  "plugins": ["react", "typescript", "oxc"],
+  "jsPlugins": ["oxlint-tailwindcss"],
+  "settings": {
+    "tailwindcss": {
+      "entryPoint": "src/index.css"
+    }
+  },
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/only-export-components": ["warn", { "allowConstantExport": true }],
+    "tailwindcss/no-hardcoded-colors": "error",
+    "tailwindcss/no-default-palette": "error",
+    "tailwindcss/no-dynamic-classes": "error",
+    "tailwindcss/no-arbitrary-value": ["error", {
+      "allow": [
+        "grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))]",
+        "grid-cols-[minmax(0,2fr)_minmax(0,1fr)]",
+        "grid-cols-[auto_minmax(0,1fr)]",
+        "grid-rows-[minmax(0,1fr)]",
+        "flex-[1_1_12rem]",
+        "flex-[1_1_16rem]",
+        "flex-[1_1_20rem]",
+        "aspect-[8.5/11]"
+      ]
+    }],
+    "tailwindcss/no-restricted-classes": ["error", {
+      "patterns": [
+        {
+          "pattern": "(?:^|:)!?(?:font-|type-|text-(?!(?:left|right|center|justify|start|end|wrap|nowrap|balance|pretty|ellipsis|clip)!?$))",
+          "message": "Use Text, Heading or a stock component typography role; feature classes are for layout."
+        }
+      ]
+    }]
+  },
+  "overrides": [
+    {
+      "files": ["src/components/ui/**"],
+      "rules": {
+        "tailwindcss/no-restricted-classes": "off",
+        "tailwindcss/no-arbitrary-value": ["error", {
+          "allow": [
+            "grid-cols-[auto_1fr]",
+            "grid-cols-[1fr_auto]",
+            "grid-rows-[auto_auto]",
+            "ring-[3px]",
+            "bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)]",
+            "rounded-[min(var(--radius-md),10px)]",
+            "rounded-[min(var(--radius-md),12px)]",
+            "text-[0.8rem]",
+            "gap-(--card-spacing)",
+            "py-(--card-spacing)",
+            "px-(--card-spacing)",
+            "pb-(--card-spacing)",
+            "p-(--card-spacing)",
+            "[--card-spacing:--spacing(4)]",
+            "[--card-spacing:--spacing(3)]",
+            "bg-[Canvas]",
+            "text-[CanvasText]",
+            "rounded-[inherit]",
+            "transition-[color,box-shadow]",
+            "w-(--sidebar-width)",
+            "w-(--sidebar-width-icon)",
+            "w-[calc(var(--sidebar-width-icon)+(--spacing(4)))]",
+            "w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]",
+            "left-[calc(var(--sidebar-width)*-1)]",
+            "right-[calc(var(--sidebar-width)*-1)]",
+            "transition-[width]",
+            "transition-[left,right,width]",
+            "transition-[margin,opacity]",
+            "transition-[width,height,padding]",
+            "w-[2px]",
+            "shadow-[0_0_0_1px_var(--sidebar-border)]",
+            "shadow-[0_0_0_1px_var(--sidebar-accent)]",
+            "max-w-(--skeleton-width)",
+            "p-[3px]",
+            "h-[calc(100%-1px)]",
+            "bottom-[-5px]",
+            "origin-(--radix-tooltip-content-transform-origin)",
+            "max-h-(--radix-dropdown-menu-content-available-height)",
+            "w-(--radix-dropdown-menu-trigger-width)",
+            "origin-(--radix-dropdown-menu-content-transform-origin)",
+            "min-w-[96px]",
+            "translate-y-[calc(-50%_-_2px)]",
+            "rounded-[2px]"
+          ]
+        }]
+      }
+    },
+    {
+      "files": ["src/components/source-viewer.tsx"],
+      "rules": {
+        "tailwindcss/no-default-palette": ["error", { "allow": ["white"] }]
+      }
+    },
+    {
+      "files": ["src/components/ui/sheet.tsx"],
+      "rules": {
+        "tailwindcss/no-default-palette": ["error", { "allow": ["black"] }]
+      }
+    }
+  ]
+}

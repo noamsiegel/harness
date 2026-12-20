@@ -1,0 +1,7 @@
+{
+  "id": "synthetic-document",
+  "kind": "document",
+  "title": "Synthetic garden plan",
+  "description": "Fabricated document for testing sandboxed decisions and anchored comments.",
+  "entry": "index.html"
+}

@@ -1,0 +1,12 @@
+{
+  "button.tsx": { "kind": "upstream", "reason": "Recommendation values wrap at stock readable size. Primary hover remains opaque because the approved sky accent measured 3.70:1 at 80% opacity on white; the citation pair also has no transitional contrast failures during theme/hover changes. Labelled decision choices use shared Carbon success/error/caution tokens with borders, icons and pressed state. The document starter shares the opaque primary-hover correction." },
+  "card.tsx": { "kind": "upstream", "reason": "Work variant paints the approved canvas/card default recipe without decorative elevation or intrinsic spacing; its local background alias keeps sticky headers and footers opaque on the card. Stock Slot composition preserves semantic main, article, section and aside elements and their scrolling refs." },
+  "table.tsx": { "kind": "upstream", "reason": "Comparison and ledger variants provide wrapping, top-aligned padded cells and defer scrolling to their enclosing ScrollArea." },
+  "scroll-area.tsx": { "kind": "upstream", "reason": "Viewport ref/props retain scroll measurement and accessibility; relative positioning contains sr-only text, and block content prevents intrinsic table overflow." },
+  "sidebar.tsx": { "kind": "upstream", "reason": "Shared review menu size allows fully wrapped queue titles and status captions without fixed-height clipping, with stock-scale padding and subordinate status icons; the current row uses the sidebar primary icon role." },
+  "textarea.tsx": { "kind": "upstream", "reason": "Mono option keeps raw JSON typography inside the primitive instead of feature utility overrides." },
+  "kbd.tsx": { "kind": "upstream", "reason": "Foreground text on the stock muted badge surface fixes the measured 4.34:1 contrast failure in light mode." },
+  "typography.tsx": { "kind": "local", "reason": "The registry has no installable typography component; shared Text and Heading roles centralize existing semantic Nova typography used throughout feature composition." },
+  "badge.tsx": { "kind": "upstream", "reason": "Stock destructive text measured 3.82:1 on its tinted light background. Review flags retain the destructive surface and icon with foreground text so ordinary-sized labels pass 4.5:1 in both themes." },
+  "document-highlight.ts": { "kind": "local", "reason": "PDF canvas annotations need transparent text to avoid double printing and a theme-neutral ring highlight visible against document white." }
+}
