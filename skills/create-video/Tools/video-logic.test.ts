@@ -557,6 +557,17 @@ test("back-to-back one-word sentences share one cue instead of flashing", () => 
   const cues = cueRows(captions([{ text, start: 0, end: 5.5 }, { text: "Next one now.", start: 5.5, end: 7 }], [rushed]).vtt);
   expect(cues.map(c => c.lines.join(" ")).at(-1)).toBe("Next one now.");
   expect(Math.min(...cues.map(c => c.end - c.start))).toBeGreaterThanOrEqual(1.2);
+  // A short sentence right after a full cue joins it while both fit two lines.
+  expect(cueRows(captions([{ text: "We measure progress.", start: 0, end: 3 }, { text: "Ship.", start: 3.1, end: 3.5 }]).vtt).map(c => [c.start, c.end, c.lines.join(" ")])).toEqual([[0, 3.5, "We measure progress. Ship."]]);
+  // When neither neighbour has room, the short cue appears early in the previous cue's tail rather than flashing.
+  const full = "Reviewers compare each recorded decision with the cited policy source text today.";
+  const early = cueRows(captions([{ text: full, start: 0, end: 3 }, { text: "Ship.", start: 3.1, end: 3.5 }, { text: full, start: 3.5, end: 6 }]).vtt);
+  expect(early.map(c => [c.start, c.end, c.lines.length])).toEqual([[0, 2.3, 2], [2.3, 3.5, 1], [3.5, 6, 2]]);
+  // It never takes the previous cue under the minimum; with no room at all it keeps what is left.
+  const tight = cueRows(captions([{ text: full, start: 0, end: 1.5 }, { text: "Ship.", start: 1.6, end: 2 }, { text: full, start: 2, end: 5 }]).vtt);
+  expect(tight.map(c => [c.start, c.end])).toEqual([[0, 1.2], [1.2, 2], [2, 5]]);
+  // The video's last sentence may stay up past the narration, up to the measured total.
+  expect(cueRows(captions([{ text: full, start: 0, end: 3 }, { text: "Ship.", start: 3.1, end: 3.5 }], [], 5).vtt).at(-1)).toMatchObject({ start: 3.1, end: 4.3 });
 });
 
 test("PR encoding tries quality before budgeting an oversized result", () => {

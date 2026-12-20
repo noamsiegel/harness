@@ -401,7 +401,7 @@ async function exportVideo(root: string, m: Manifest, flags: Record<string, stri
   await run(root, [...audioInput, "-t", String(timeline.total_seconds), "-ar", "48000", "-c:a", "pcm_s24le", mixed], log);
   const loudness = await normalize(root, mixed, normalized, log);
   const sentences = timeline.beats.flatMap(b => b.sentences), wordTimes = await auditWordTimes(root, timeline);
-  const sidecars = captions(sentences, wordTimes.words);
+  const sidecars = captions(sentences, wordTimes.words, timeline.total_seconds);
   const captionTiming = sidecars.wordTimed === sidecars.sentences ? `word-timed ${sidecars.wordTimed}/${sidecars.sentences} sentences`
     : `word-timed ${sidecars.wordTimed}/${sidecars.sentences} sentences; character-interpolated otherwise: ${wordTimes.reason || "too few aligned ASR words in those sentences"}`;
   await writeFile(join(dist, `${stem}.srt`), sidecars.srt);

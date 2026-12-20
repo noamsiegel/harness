@@ -225,10 +225,11 @@ export function wordOnsets(sentence: Sentence, spans: readonly { from: number }[
 /**
  * Caption cues of at most two 40-character lines. Producer: measured sentence intervals plus the
  * audit's aligned word times; a sentence without enough aligned words falls back to character
- * interpolation, and the caller reports how many sentences were word-timed.
+ * interpolation, and the caller reports how many sentences were word-timed. `total` (the video's
+ * measured length) lets the last sentence's cue reach the minimum after the narration ends.
  */
-export function captions(sentences: Sentence[], wordTimes: readonly (readonly WordTime[] | undefined)[] = []) {
-  const entries: Sentence[] = [];
+export function captions(sentences: Sentence[], wordTimes: readonly (readonly WordTime[] | undefined)[] = [], total?: number) {
+  const entries: Sentence[] = [], short = (cue: Sentence) => cue.end - cue.start < captionLimits.minSeconds;
   let wordTimed = 0;
   for (const [index, sentence] of sentences.entries()) {
     if (!text(sentence.text) || !Number.isFinite(sentence.start) || !Number.isFinite(sentence.end) || sentence.start < 0 || sentence.end <= sentence.start) throw new VideoError("INVALID_CUES", "captions require measured positive sentence intervals", 1);
@@ -251,16 +252,25 @@ export function captions(sentences: Sentence[], wordTimes: readonly (readonly Wo
     const cues: Sentence[] = [];
     for (let j = words.length; j > 0; j = best[j]!.from) cues.unshift({ start: at(best[j]!.from), end: at(j), text: best[j]!.lines.join("\n") });
     // ffmpeg-skill --min-duration: lengthen a short cue, never into the next cue's minimum or past the next sentence's start.
-    const limit = Math.max(sentence.end, sentences[index + 1]?.start ?? sentence.end);
+    const limit = Math.max(sentence.end, sentences[index + 1]?.start ?? total ?? sentence.end);
     for (const [k, cue] of cues.entries()) {
       if (cue.end - cue.start >= captionLimits.minSeconds) continue;
       const next = cues[k + 1], end = Math.min(cue.start + captionLimits.minSeconds, next ? next.end - captionLimits.minSeconds : limit);
       if (end > cue.end) { cue.end = end; if (next) next.start = end; }
     }
-    // Back-to-back one-word sentences ("Measure. Learn. Ship.") still flash: share one cue while it fits two lines.
-    const previous = entries.at(-1), merged = previous && cues.length === 1 && previous.end - previous.start < captionLimits.minSeconds && cues[0]!.start - previous.end < captionLimits.minSeconds ? cueLines(`${previous.text} ${cues[0]!.text}`.split(/\s+/)) : undefined;
-    if (merged) { previous!.text = merged.lines.join("\n"); previous!.end = cues[0]!.end; }
-    else entries.push(...cues);
+    // A cue still short (the next sentence follows at once) shares the previous cue while both fit two lines:
+    // "Measure. Learn. Ship.", or "We measure progress. Ship.".
+    const previous = entries.at(-1), first = cues[0]!;
+    const merged = previous && cues.length === 1 && (short(previous) || short(first)) && first.start - previous.end < captionLimits.minSeconds ? cueLines(`${previous.text} ${first.text}`.split(/\s+/)) : undefined;
+    if (merged) { previous!.text = merged.lines.join("\n"); previous!.end = first.end; continue; }
+    entries.push(...cues);
+  }
+  // Last resort once merges are settled: a still-short cue appears early, in the gap or the previous
+  // cue's tail, never cutting that cue under the minimum.
+  for (const [k, cue] of entries.entries()) {
+    if (!short(cue)) continue;
+    const previous = entries[k - 1], start = Math.max(cue.end - captionLimits.minSeconds, previous ? previous.start + captionLimits.minSeconds : 0);
+    if (start < cue.start) { cue.start = start; if (previous && previous.end > start) previous.end = start; }
   }
   return {
     srt: entries.map((e, i) => `${i + 1}\n${stamp(e.start)} --> ${stamp(e.end)}\n${e.text}`).join("\n\n") + "\n",
