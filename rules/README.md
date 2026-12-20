@@ -2,7 +2,7 @@
 
 [AGENTS.md](AGENTS.md) is canonical. The hidden directories here mirror project-level harness paths; they are installable templates, not repository-root configuration. This keeps the rules opt-in instead of silently steering every agent editing this skills library. Agents working inside `rules/` may still load its scoped instruction files.
 
-Layout and copy synchronization follow [Ponytail's rule-file pattern](https://github.com/DietrichGebert/ponytail/blob/main/scripts/check-rule-copies.js); the rule text is maintained here. No hooks, extensions or plugins are installed. Installing a skill does not install these rules.
+Layout and copy synchronization follow [Ponytail's rule-file pattern](https://github.com/DietrichGebert/ponytail/blob/main/scripts/check-rule-copies.js); the rule text is maintained here. No hooks or extensions are installed. Skills CLI installs do not install rules. The root-source OMP marketplace plugins load [engineering.md](engineering.md), generated with `alwaysApply: true` from the canonical file; this includes the all-in-one `harness` entry. Claude Code and Codex marketplace installs still need the manual rule installation below.
 
 ## Install
 

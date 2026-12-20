@@ -44,7 +44,7 @@ Tool setup: [artifacts](skills/create-artifact/Tools/README.md), [presentations]
 
 ## Rules
 
-[Portable engineering rules](rules/README.md) provide opt-in copies for AGENTS-compatible agents, Claude Code, Gemini CLI, Cursor, Cline, GitHub Copilot and Windsurf. Installing a skill does not install rules.
+[Portable engineering rules](rules/README.md) provide opt-in copies for AGENTS-compatible agents, Claude Code, Gemini CLI, Cursor, Cline, GitHub Copilot and Windsurf. Skills CLI installs do not install rules; OMP marketplace plugins do.
 
 ## Bots
 
@@ -82,6 +82,33 @@ Start a new session after installing. For manual installs, Codex reads `$HOME/.a
 
 </details>
 
+<details><summary>OMP</summary>
+
+Install every skill and the always-apply [engineering rules](rules/AGENTS.md) from the same catalog:
+
+```sh
+omp plugin marketplace add noamsiegel/skills
+omp plugin install harness@noamsiegel-skills
+```
+
+Start a new session after installing, or run `/reload keep` in the TUI. Per-skill entries remain available; OMP also loads the rules from those root-source plugins. Claude Code and Codex can use `harness@noamsiegel-skills` for all skills, but need their rules [installed separately](rules/README.md).
+
+</details>
+
+<details><summary>Orca</summary>
+
+Install skills into the [shared global skill home](https://orca.dev/docs/cli/skills):
+
+```sh
+npx skills add noamsiegel/skills --global
+```
+
+Choose all skills and the Universal target (`~/.agents/skills`). Orca scans that directory and the Claude Code, Codex and OMP skill homes. This installs skills, not rules or running bots.
+
+To [import a bot](https://orca.dev/docs/bots/import), clone this repository, open **Bots → + → New bot → Import from another app… → Another app…**, and add the local `bots/<name>/` folder. Approve the import plan, reconnect services, and keep automations paused until the old runner is off.
+
+</details>
+
 <details><summary>Gemini CLI</summary>
 
 ```sh
@@ -92,7 +119,7 @@ The extension exposes every skill in `skills/`.
 
 </details>
 
-<details><summary>OMP and other harnesses (manual install)</summary>
+<details><summary>Other harnesses (manual install)</summary>
 
 From your target project, clone the library and link one skill. OMP and Codex read project-local `.agents/skills`:
 
@@ -121,6 +148,14 @@ For Claude Code, use `$HOME/.claude/skills` instead. For another harness, use it
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for authoring, catalog updates and [checks](CONTRIBUTING.md#checks).
+
+Optional install smoke (Bun, OMP, Node.js/npx; network required):
+
+```sh
+bun scripts/smoke-harness.ts
+```
+
+Uses disposable HOME/XDG roots to check OMP installation, every skill and the canonical rules in its prompt, a headless model turn, Skills CLI installation and Orca discovery. It never copies real credentials or contacts the real Orca runtime. Missing authentication or runtime metadata is reported as a blocker with a nonzero exit. This is separate from the fast offline checks.
 
 ## Security
 

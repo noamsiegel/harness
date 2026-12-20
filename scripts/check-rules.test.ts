@@ -11,6 +11,7 @@ const copies = [
   [".clinerules/engineering.md", ""],
   [".github/copilot-instructions.md", ""],
   [".windsurf/rules/engineering.md", "---\ntrigger: always_on\n---\n\n"],
+  ["engineering.md", "---\ndescription: Engineering rules\nalwaysApply: true\n---\n\n"],
 ] as const;
 
 async function fixture(run: (root: string) => Promise<void>) {
@@ -55,9 +56,11 @@ test("disabled harness activation is drift even when the body matches", () => fi
   await seedCopies(root);
   await writeFile(join(root, "rules/.cursor/rules/engineering.mdc"), "---\ndescription: Engineering rules\nalwaysApply: false\n---\n\n" + body);
   await writeFile(join(root, "rules/.windsurf/rules/engineering.md"), "---\ntrigger: manual\n---\n\n" + body);
+  await writeFile(join(root, "rules/engineering.md"), "---\ndescription: Engineering rules\nalwaysApply: false\n---\n\n" + body);
   expect(await syncRules(root)).toEqual([
     "rules/.cursor/rules/engineering.mdc",
     "rules/.windsurf/rules/engineering.md",
+    "rules/engineering.md",
   ]);
 }));
 
@@ -86,7 +89,7 @@ test("CLI exits nonzero on drift and invalid options, then generation repairs co
   expect(run("--write").exitCode).toBe(0);
   const clean = run();
   expect(clean.exitCode).toBe(0);
-  expect(clean.stdout.toString()).toContain("6 rule copies match rules/AGENTS.md");
+  expect(clean.stdout.toString()).toContain("rule copies match rules/AGENTS.md");
   expect(run("--unknown").exitCode).toBe(1);
   expect(run("--write", "--write").exitCode).toBe(1);
 }));

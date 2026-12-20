@@ -3,10 +3,12 @@ import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { checkRepo } from "./check.ts";
+import { syncRules } from "./check-rules";
 
 const valid = { name: "demo", description: "Teach an invented example. Use when explaining a demo.", license: "MIT" };
 const skill = (metadata: unknown = valid, body = "# Demo\n") => `---\n${Bun.YAML.stringify(metadata)}\n---\n\n${body}`;
 const license = await readFile(new URL("../LICENSE", import.meta.url), "utf8");
+const bundle = { name: "harness", source: "./", strict: false, skills: ["./skills"] };
 async function fixture(run: (root: string) => Promise<void>) {
   const root = await mkdtemp(join(tmpdir(), "skills-check-"));
   try {
@@ -14,7 +16,10 @@ async function fixture(run: (root: string) => Promise<void>) {
     await mkdir(join(root, ".claude-plugin"));
     await writeFile(join(root, "skills/demo/SKILL.md"), skill());
     await writeFile(join(root, "skills/demo/LICENSE"), license);
-    await writeFile(join(root, ".claude-plugin/marketplace.json"), JSON.stringify({ plugins: [{ name: "demo", source: "./", strict: false, skills: ["./skills/demo"] }] }));
+    await writeFile(join(root, ".claude-plugin/marketplace.json"), JSON.stringify({ plugins: [bundle, { name: "demo", source: "./", strict: false, skills: ["./skills/demo"] }] }));
+    await mkdir(join(root, "rules"));
+    await writeFile(join(root, "rules/AGENTS.md"), "# Engineering rules\n\nKeep evidence.\n");
+    await syncRules(root, true);
     for (const args of [["init", "-q"], ["add", "."]]) {
       const git = Bun.spawnSync(["git", "-C", root, ...args]);
       if (git.exitCode) throw new Error(git.stderr.toString());
@@ -62,6 +67,22 @@ test("missing bundled LICENSE mutation", () => fixture(async root => {
   await writeFile(join(root, "skills/demo/LICENSE"), license);
   expect((await checkRepo(root)).failures).toEqual([]);
 }));
+test("harness bundle cannot be missing or select only one skill", () => fixture(async root => {
+  const path = join(root, ".claude-plugin/marketplace.json");
+  const market = JSON.parse(await readFile(path, "utf8"));
+  market.plugins.shift();
+  await writeFile(path, JSON.stringify(market));
+  expect((await checkRepo(root)).failures.join("\n")).toContain("missing harness bundle");
+  market.plugins.unshift({ ...bundle, skills: ["./skills/demo"] });
+  await writeFile(path, JSON.stringify(market));
+  expect((await checkRepo(root)).failures.join("\n")).toContain("invalid root-source skill entry: harness");
+}));
+
+test("disabled engineering rules fail the repository check", () => fixture(async root => {
+  await writeFile(join(root, "rules/engineering.md"), "---\nalwaysApply: false\n---\n\n# Engineering rules\n\nKeep evidence.\n");
+  expect((await checkRepo(root)).failures.join("\n")).toContain("rules/engineering.md:1: drifted");
+}));
+
 
 for (const [label, body, message] of [
   ["broken link", "[missing](missing.md)", "broken link: missing.md"],
@@ -253,7 +274,7 @@ for (const template of ["bot", "project"]) {
       await writeFile(join(root, "skills", name, "SKILL.md"), skill({ ...valid, name }));
       await writeFile(join(root, "skills", name, "LICENSE"), license);
     }
-    await writeFile(join(root, ".claude-plugin/marketplace.json"), JSON.stringify({ plugins: names.map(name => ({ name, source: "./", strict: false, skills: [`./skills/${name}`] })) }));
+    await writeFile(join(root, ".claude-plugin/marketplace.json"), JSON.stringify({ plugins: [bundle, ...names.map(name => ({ name, source: "./", strict: false, skills: [`./skills/${name}`] }))] }));
     expect(Bun.spawnSync(["git", "-C", root, "add", "."]).exitCode).toBe(0);
     expect((await checkRepo(root)).failures).toEqual([]);
   }));

@@ -2,6 +2,7 @@
 import { readFile, readdir, realpath, stat } from "node:fs/promises";
 import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { validateLifecycle } from "../shared/lifecycle.ts";
+import { syncRules } from "./check-rules";
 
 const fields: Record<string, true> = { name: true, description: true, license: true, compatibility: true, metadata: true, "allowed-tools": true };
 const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -201,14 +202,19 @@ export async function checkRepo(root: string): Promise<{ failures: string[]; ski
     if (!Array.isArray(market.plugins)) throw new Error("plugins must be an array");
     const seen = new Set<string>();
     for (const entry of market.plugins) {
-      if (!entry || typeof entry.name !== "string" || !skills.includes(entry.name) || seen.has(entry.name)) {
-        fail(marketFile, 1, "entries must name each skill directory exactly once"); continue;
+      if (!entry || typeof entry.name !== "string" || ![...skills, "harness"].includes(entry.name) || seen.has(entry.name)) {
+        fail(marketFile, 1, "entries must name each skill directory and harness exactly once"); continue;
       }
       seen.add(entry.name);
-      if (entry.source !== "./" || entry.strict !== false || !Array.isArray(entry.skills) || entry.skills.length !== 1 || entry.skills[0] !== `./skills/${entry.name}`) fail(marketFile, 1, `invalid root-source skill entry: ${entry.name}`);
+      const expected = entry.name === "harness" ? "./skills" : `./skills/${entry.name}`;
+      if (entry.source !== "./" || entry.strict !== false || !Array.isArray(entry.skills) || entry.skills.length !== 1 || entry.skills[0] !== expected) fail(marketFile, 1, `invalid root-source skill entry: ${entry.name}`);
     }
     for (const name of skills) if (!seen.has(name)) fail(marketFile, 1, `missing skill entry: ${name}`);
+    if (!seen.has("harness")) fail(marketFile, 1, "missing harness bundle");
   } catch (error) { fail(marketFile, 1, `invalid marketplace: ${error instanceof Error ? error.message : error}`); }
+  try {
+    for (const path of await syncRules(root)) fail(path, 1, "drifted from rules/AGENTS.md; run bun scripts/check-rules.ts --write");
+  } catch (error) { fail("rules/AGENTS.md", 1, `invalid rules: ${error instanceof Error ? error.message : error}`); }
 
   // Escape or split the patterns so the scanner's own source obeys its policy.
   const privateMarkers = [

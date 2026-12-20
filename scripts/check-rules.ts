@@ -9,6 +9,7 @@ const copies = [
   [".clinerules/engineering.md", ""],
   [".github/copilot-instructions.md", ""],
   [".windsurf/rules/engineering.md", "---\ntrigger: always_on\n---\n\n"],
+  ["engineering.md", "---\ndescription: Engineering rules\nalwaysApply: true\n---\n\n"],
 ] as const;
 
 export async function syncRules(root: string, write = false): Promise<string[]> {

@@ -20,6 +20,15 @@
       "skills": ["./skills/pr-feedback-to-merge"]
     },
     {
+      "name": "harness",
+      "source": "./",
+      "strict": false,
+      "description": "All skills, plus always-apply engineering rules in OMP.",
+      "skills": [
+        "./skills"
+      ]
+    },
+    {
       "name": "create-agent",
       "source": "./",
       "strict": false,
