@@ -6,6 +6,13 @@
   },
   "plugins": [
     {
+      "name": "bug-to-root-fix",
+      "source": "./",
+      "strict": false,
+      "description": "Take a bug or incident from reproduction through root fix, prevention and measured production verification.",
+      "skills": ["./skills/bug-to-root-fix"]
+    },
+    {
       "name": "create-agent",
       "source": "./",
       "strict": false,

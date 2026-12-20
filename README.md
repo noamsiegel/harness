@@ -4,6 +4,7 @@ Reusable agent skills by Noam Siegel, plus portable engineering rules and bot de
 
 | Skill | Purpose | Prerequisites |
 | --- | --- | --- |
+| [bug-to-root-fix](skills/bug-to-root-fix/SKILL.md) | Take an incident through end-to-end reproduction, root fix, prevention, exact-head merge and measured production verification. | Bun and Git |
 | [create-agent](skills/create-agent/SKILL.md) | Define bots and project agents in a portable BOT.md: mission, triggers, skills, escalation, feedback loop and memory contract. | None |
 | [create-artifact](skills/create-artifact/SKILL.md) | Author review forms and sandboxed HTML/JS document pages, run them locally, and operate deployed pages behind their approval, reload and backup gates. | [Tools and setup](skills/create-artifact/Tools/README.md) |
 | [create-cli](skills/create-cli/SKILL.md) | Build or extend TypeScript CLIs with Bun, machine-readable output and focused tests. Adapted from Daniel Miessler's PAI CreateCLI. | None |
@@ -89,7 +90,7 @@ bun scripts/check.ts
 bun scripts/check-rules.ts
 bun scripts/check-copies.ts
 bun test ./scripts
-bun test shared skills/idea-to-merge/Tools
+bun test shared skills/idea-to-merge/Tools skills/bug-to-root-fix/Tools
 cd skills/create-video/Tools && bun test
 ```
 

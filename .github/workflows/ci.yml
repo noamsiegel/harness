@@ -41,7 +41,7 @@ jobs:
       - name: Test publish
         run: bun test skills/publish/Tools
       - name: Test lifecycles
-        run: bun test shared skills/idea-to-merge/Tools
+        run: bun test shared skills/idea-to-merge/Tools skills/bug-to-root-fix/Tools
       - name: Test create-presentation
         run: |
           uvx --with playwright==1.58.0 playwright install chromium

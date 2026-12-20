@@ -1,0 +1,80 @@
+{
+  "name": "bug-to-root-fix",
+  "stages": [
+    {
+      "name": "intake",
+      "evidence": {
+        "title": "text"
+      }
+    },
+    {
+      "name": "reproduced",
+      "evidence": {
+        "reproduction": "text",
+        "expected": "text",
+        "observed": "text",
+        "pass_criterion": "text"
+      }
+    },
+    {
+      "name": "rooted",
+      "evidence": {
+        "root": "text",
+        "why_now": "text",
+        "class_blast_radius": "text",
+        "prod_count": "text",
+        "why_not_caught": "text",
+        "deliberate": "text",
+        "repo_guidance": "text"
+      }
+    },
+    {
+      "name": "fixed",
+      "evidence": {
+        "change": "text",
+        "prevention": "text",
+        "failure_signal": "text"
+      }
+    },
+    {
+      "name": "verified",
+      "evidence": {
+        "head": "oid",
+        "commands_results": "commands-results",
+        "end_to_end": "text"
+      }
+    },
+    {
+      "name": "reviewing",
+      "evidence": {
+        "pr_url": "https-url"
+      }
+    },
+    {
+      "name": "merge-ready",
+      "evidence": {
+        "head": "oid",
+        "ready_to_merge": "same-head"
+      }
+    },
+    {
+      "name": "merged",
+      "evidence": {
+        "head": "oid",
+        "merge_commit": "oid",
+        "deploy_triggered": "boolean"
+      }
+    },
+    {
+      "name": "prod-verified",
+      "evidence": {
+        "deployment": "text",
+        "health": "text",
+        "rollback": "text",
+        "pass_criterion": "text",
+        "measurement": "text",
+        "prevention": "text"
+      }
+    }
+  ]
+}
