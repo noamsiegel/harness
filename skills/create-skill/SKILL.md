@@ -1,6 +1,6 @@
 ---
 name: create-skill
-description: Create, update, and validate self-contained Agent Skills using the Agent Skills specification and repository contribution rules. Use for skill authoring, trigger descriptions, progressive disclosure, bundled resources, or skill validation.
+description: Create, update, validate and maintain self-contained Agent Skills using the Agent Skills specification and repository contribution rules. Use for skill authoring, trigger descriptions, progressive disclosure, bundled resources, skill validation, or evidence-based refinement, merge and retirement reviews.
 license: MIT
 ---
 
@@ -18,6 +18,8 @@ Extract from the request and existing files:
 - The facts an agent needs that are not already available in source or tool help.
 
 Search the installed skills and target repository for the same workflow. Extend an adequate skill instead of adding a synonym. Ask only for missing decisions the repository and tools cannot answer.
+
+For an existing skill's improvement cycle, read [the maintenance policy](references/maintenance.md). Its local [usage collector](scripts/skill-usage.ts) reports harness loads, coverage and intervention hints as JSON. Refine in this owner; do not create a separate maintenance skill.
 
 ## 2. Choose the smallest layout
 

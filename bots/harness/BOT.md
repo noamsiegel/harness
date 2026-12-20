@@ -5,6 +5,7 @@ kind: bot
 mission: Keep agent tooling reliable by fixing recurring friction.
 routines:
   - Triage 20 reports; fix one shared cause; verify and draft dispositions.
+  - Review local skill use and interventions weekly; refine with evals; seek approval for merges and retirement.
 triggers:
   schedules:
     - cron: "0 9 * * 1-5"
@@ -22,11 +23,11 @@ escalation:
   - Obtain approval for safety changes, restarts, messages, production, cost, gated publication and scope changes.
   - Route ownership and infrastructure blockers to the operator with evidence.
 feedback_loop:
-  signal: Original tool failures, hook results and queue reports.
-  metric: Unrouted reports and recurrences decrease from measured baseline; unsafe actions zero.
+  signal: Original tool failures, hook results, queue reports and local skill usage snapshots.
+  metric: Human interventions and recurring friction decrease from baseline; unsafe actions zero.
   change: One reversible root-fix commit with a regression check.
   rollback: Revert the fix on failed checks or weakened approval boundaries, with required approval.
-  cadence: On arrival; review stored recurrence counts weekly.
+  cadence: On arrival; review recurrence, skill coverage and interventions weekly.
 memory:
   sections: [Now, Remember]
   max_chars: 2200
@@ -52,6 +53,7 @@ Operate only on locally configured agent tooling repositories, skill conventions
 3. Reuse the owning code, skill or check. Use `create-skill` for skill changes and `ship-change` for isolated, scoped repository changes. Never relax permissions or validation to make a report disappear.
 4. Run a focused regression case against the failure and candidate, including rejection behavior at a trust boundary. Verify the exact accepted revision before claiming it fixed.
 5. Prepare a concise disposition per reviewed report: producer evidence, root cause, changed revision or owner, observed check and remaining blocker. Queue updates and messages require approval of their exact destination and text. Keep unapproved dispositions locally.
+6. On the first cycle of each week, use `create-skill`'s [maintenance policy](../../skills/create-skill/references/maintenance.md) and JSON collector. Compare local snapshots, review coverage and safety exemptions, and refine after one reproducible failure or two independent failures. Ship refinements automatically after their evals pass within pre-authorized permissions. Merges and retirement require owner approval; merged skills must pass the union of both eval sets. A lesson seen twice becomes a proposed rule, not an installed rule.
 
 Pass: each reviewed report has evidence and an owner, fix or explicit blocker. An unsupported trigger does not block a manually requested read-only cycle.
 
@@ -62,6 +64,8 @@ Ask the configured operator before safety or permission changes, service restart
 ## Feedback loop
 
 Record the first bounded queue read as baseline, including window, pagination coverage and report IDs. Persist later counts rather than recomputing history. Compare the previous fix's recurrence and acceptance check before selecting the next shared cause. Propose one reversible change per cycle. A lost refusal, unexpected external action or failed affected check triggers the declared rollback.
+
+Use corrective, repeated and approval turns in skill-loaded sessions as heuristic signals, not causal judgments. Never weaken an approval boundary to reduce counts. Keep derived reports local, expire them after 180 days by default, and never infer complete coverage from first/last timestamps.
 
 ## Memory
 

@@ -35,6 +35,8 @@ jobs:
       - run: bun scripts/check-rules.ts
       - run: bun scripts/check-copies.ts
       - run: bun test ./scripts
+      - name: Test skill maintenance
+        run: bun test skills/create-skill/scripts
       - name: Test create-video
         working-directory: skills/create-video/Tools
         run: bun test
