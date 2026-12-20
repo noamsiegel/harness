@@ -6,12 +6,57 @@
   },
   "plugins": [
     {
+      "name": "context-engineering",
+      "source": "./",
+      "strict": false,
+      "description": "Reduce code and prompt context an agent must read.",
+      "skills": [
+        "./skills/context-engineering"
+      ]
+    },
+    {
+      "name": "create-artifact",
+      "source": "./",
+      "strict": false,
+      "description": "Author review forms and sandboxed HTML/JS document pages with a local dev stack.",
+      "skills": [
+        "./skills/create-artifact"
+      ]
+    },
+    {
       "name": "create-video",
       "source": "./",
       "strict": false,
       "description": "Create, narrate, edit and export local animated explainers.",
       "skills": [
         "./skills/create-video"
+      ]
+    },
+    {
+      "name": "improve-codebase-documentation",
+      "source": "./",
+      "strict": false,
+      "description": "Audit, consolidate and rewrite codebase documentation against live source.",
+      "skills": [
+        "./skills/improve-codebase-documentation"
+      ]
+    },
+    {
+      "name": "presentations",
+      "source": "./",
+      "strict": false,
+      "description": "Build evidence-grounded talk decks, timed scripts and Q&A backups as offline HTML.",
+      "skills": [
+        "./skills/presentations"
+      ]
+    },
+    {
+      "name": "sentry-issue-review",
+      "source": "./",
+      "strict": false,
+      "description": "Triage Sentry issues and trace them to root-cause fixes.",
+      "skills": [
+        "./skills/sentry-issue-review"
       ]
     }
   ]

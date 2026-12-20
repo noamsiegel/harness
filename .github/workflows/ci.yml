@@ -20,10 +20,11 @@ jobs:
           bun-version: "1.4.5"
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "22.12"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - uses: astral-sh/setup-uv@v6
       - name: Install test prerequisites
         run: |
           brew install ffmpeg gitleaks
@@ -31,6 +32,24 @@ jobs:
       - name: Scan full history for secrets
         run: gitleaks git --log-opts="--all"
       - run: bun scripts/check.ts
+      - run: bun scripts/check-rules.ts
+      - run: bun test ./scripts
       - name: Test create-video
         working-directory: skills/create-video/Tools
         run: bun test
+      - name: Test presentations
+        run: |
+          uvx --with playwright==1.58.0 playwright install chromium
+          bun test skills/presentations/Tools/build-deck.test.ts
+          uvx --with playwright==1.58.0 python skills/presentations/Tools/verify-deck.test.py
+      - name: Test create-artifact
+        working-directory: skills/create-artifact/Tools/app
+        env:
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          bun install --frozen-lockfile
+          bun run typecheck
+          bun test ../test
+          bunx --no-install playwright install chromium
+          (cd ../document-starter && bun install --frozen-lockfile && bun run build)
+          bunx --no-install playwright test --config scripts/playwright.config.ts
