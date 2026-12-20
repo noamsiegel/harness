@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ReadGate, completeBody, type Scope } from "./engine";
@@ -187,15 +187,20 @@ test("Codex exact-cat receipts are session scoped and logs label weaker coverage
 
 test("hook CLI uses plugin producer identity, not another harness's global configuration", () => {
   const f = fixture();
+  const installedRules = join(f.dir, ".claude/rules");
+  mkdirSync(installedRules, { recursive: true });
+  writeFileSync(join(installedRules, "policy.md"), f.source);
+  writeFileSync(join(installedRules, "gates.json"), readFileSync(join(f.dir, "gates.json")));
   const payload = { session_id: "cli-session", cwd: f.dir, hook_event_name: "PreToolUse", tool_name: "bash", tool_input: f.action.input };
   const result: unknown[] = [];
   for (const harness of ["claude", "codex"]) {
     const data = join(f.dir, harness);
-    const env = { PATH: process.env.PATH!, HOME: f.dir, CODEX_HOME: join(f.dir, ".codex"), CLAUDE_PLUGIN_DATA: data, HARNESS_READ_GATE_ROOTS: f.dir, ...(harness === "codex" ? { PLUGIN_ROOT: f.dir } : {}) };
+    const env = { PATH: process.env.PATH!, HOME: f.dir, CODEX_HOME: join(f.dir, ".codex"), CLAUDE_PLUGIN_DATA: data, ...(harness === "codex" ? { PLUGIN_ROOT: f.dir } : {}) };
     const processResult = Bun.spawnSync([process.execPath, join(import.meta.dir, "command.ts")], { env, stdin: Buffer.from(JSON.stringify(payload)) });
     const response = JSON.parse(processResult.stdout.toString());
-    const rows = readFileSync(join(data, "read-gate/decisions.jsonl"), "utf8").trim().split("\n").map(line => JSON.parse(line));
-    result.push([processResult.exitCode, rows[0].scope, response.hookSpecificOutput.permissionDecision]);
+    const logPath = join(data, "read-gate/decisions.jsonl");
+    const rows = existsSync(logPath) ? readFileSync(logPath, "utf8").trim().split("\n").map(line => JSON.parse(line)) : [];
+    result.push([processResult.exitCode, rows[0]?.scope, response.hookSpecificOutput?.permissionDecision]);
   }
   const malformed = Bun.spawnSync([process.execPath, join(import.meta.dir, "command.ts")], { stdin: Buffer.from("{") });
   result.push([malformed.exitCode, JSON.parse(malformed.stdout.toString()).hookSpecificOutput.permissionDecision]);

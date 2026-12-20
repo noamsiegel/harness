@@ -1,0 +1,25 @@
+# Read-gate host integration
+
+The [progressive-disclosure contract](../../skills/create-skill/references/disclosure.md) owns declaration syntax, delivery requirements and coverage limits. These adapters enforce delivery, never approval.
+
+## OMP
+
+The root `package.json` declares `omp.extensions: ["./hooks/read-gate/omp.ts"]`, so installing the `harness` marketplace bundle loads the extension on the next session startup. Adding an extension requires restarting the session, not merely reloading skills.
+
+Successful complete `read` results for `skill://<name>/<file>`, `rule://<name>` and plain paths qualify only when producer metadata resolves the actual file. Metadata uses `details.resolvedPath` or a path-valued `details.meta.source`. An excerpt or truncated result never qualifies. Use the host's full raw-read selector when its preview is incomplete.
+
+Native slash skill loads qualify through the host's `skill-prompt` custom message with its trusted `details.path` and delivered content. A user-written message cannot supply that provenance.
+
+The extension discovers the plugin's skill/rule roots, installed user and project roots, and host-resolved skill directories. An installation with additional roots can call the exported extension factory with `roots`, `home` and `stateDir` options. A private harness can import the installed public extension rather than maintaining a fork.
+
+## Claude Code and Codex
+
+`hooks/hooks.json` launches `command.ts` through Bun for tool and context-lifecycle hooks. Both hosts need Bun on PATH. Claude Code supplies `CLAUDE_PLUGIN_ROOT`; Codex also supplies its trusted `PLUGIN_ROOT`. Codex installations must approve the hooks in the host's hook-review UI.
+
+Claude Code receipts use complete `Read` results and isolate `agent_id` when present. Codex receipts use complete exact `cat <path>` results, never pipelines, substitutions or searches. Complete current-file body matching proves delivery; an explicit error or nonzero exit status rejects the result. Codex tool hooks currently lack `agent_id`, so decisions use session-shared receipts and log `scope: "session"`, separately from agent-isolated coverage. Equivalent isolation needs upstream `agent_id` on tool hooks.
+
+Defaults scan user and project skill/rule roots under `.agents`, `.claude`, `.codex` and `.omp/agent`, plus the plugin's own roots. State goes under the host's plugin data directory when supplied, otherwise its XDG state directory. OMP uses the XDG `omp/read-gate` directory. Decisions append to `decisions.jsonl`; `bun hooks/read-gate/metrics.ts <file>` reports receipt compliance, first-attempt readiness and blocks per gate, separated by scope.
+
+The Claude Code and Codex adapters are tested against the documented payload contracts, not live host execution. OMP's real extension loader, runner, read tool and native skill-message builder are exercised in a disposable profile without a model.
+
+Sources: [Claude Code hooks](https://code.claude.com/docs/en/hooks), [Codex hooks](https://learn.chatgpt.com/docs/hooks.md).

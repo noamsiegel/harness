@@ -23,7 +23,7 @@ export default function readGate(pi: API, options: Options = {}): void {
   function current(ctx: Context): { engine: ReadGate; scope: Scope; id: string } {
     const scope = { session: ctx.sessionManager.getSessionId(), agent: ctx.agent.id };
     const id = JSON.stringify(scope);
-    const roots = [...new Set([...(options.roots ?? []), join(root, "skills"), join(root, "rules"), join(home, ".agents/skills"), join(home, ".claude/skills"), join(home, ".codex/skills"), join(home, ".omp/agent/skills"), join(ctx.cwd, ".agents/skills"), join(ctx.cwd, ".claude/skills"), join(ctx.cwd, ".codex/skills"), join(ctx.cwd, ".omp/skills"), ...(ctx.skills ?? []).map(s => dirname(s.filePath))])].filter(existsSync);
+    const roots = [...new Set([...(options.roots ?? []), join(root, "skills"), join(root, "rules"), ...["skills", "rules"].flatMap(kind => [join(home, ".agents", kind), join(home, ".claude", kind), join(home, ".codex", kind), join(home, ".omp/agent", kind), join(ctx.cwd, ".agents", kind), join(ctx.cwd, ".claude", kind), join(ctx.cwd, ".codex", kind), join(ctx.cwd, ".omp", kind)]), ...(ctx.skills ?? []).map(s => dirname(s.filePath))])].filter(existsSync);
     if (!engines.has(id)) {
       const engine = new ReadGate(roots, stateDir);
       const file = join(stateDir, "receipts", encodeURIComponent(scope.session), encodeURIComponent(scope.agent) + ".json");

@@ -29,6 +29,20 @@ async function fixture(run: (root: string) => Promise<void>) {
   } finally { await rm(root, { recursive: true, force: true }); }
 }
 
+test("only harness adapters may name harness-specific document protocols", () => fixture(async root => {
+  await mkdir(join(root, "hooks/demo"), { recursive: true });
+  const protocols = ["skill:", "rule:"].map(scheme => scheme + "//demo").join("\n");
+  await writeFile(join(root, "hooks/demo/protocols.ts"), protocols);
+  await writeFile(join(root, "hooks/demo/private.ts"), "/" + "Users/example");
+  await writeFile(join(root, "skills/demo/protocols.txt"), protocols);
+  const tracked = Bun.spawnSync(["git", "-C", root, "add", "."]);
+  if (tracked.exitCode) throw new Error(tracked.stderr.toString());
+  const failures = (await checkRepo(root)).failures.filter(line => line.includes("private marker"));
+  expect(failures.map(line => line.split(":")[0]).sort()).toEqual([
+    "hooks/demo/private.ts", "skills/demo/protocols.txt", "skills/demo/protocols.txt",
+  ]);
+}));
+
 for (const [label, patch, message] of [
   ["uppercase name", { name: "Demo" }, "frontmatter name must be 1-64"],
   ["consecutive hyphens", { name: "de--mo" }, "frontmatter name must be 1-64"],

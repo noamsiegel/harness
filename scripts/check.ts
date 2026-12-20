@@ -235,10 +235,11 @@ export async function checkRepo(root: string, write = false): Promise<{ failures
 
   // Escape or split the patterns so the scanner's own source obeys its policy.
   const privateMarkers = [
-    /\/Users\//i, /\/home\/[a-z]/i, /\.pai\//i, /rule:\/\//i, /skill:\/\//i,
+    /\/Users\//i, /\/home\/[a-z]/i, /\.pai\//i,
     /acc_[0-9a-f]{8}/i, new RegExp("\\bno" + "am\\b", "i"), /main[s]tay/i, /tailf28[a]84/i,
     /mac[-]studio/i, /open[b]ao/i, /1pass[w]ord/i,
   ];
+  const protocolMarkers = [/rule:\/\//i, /skill:\/\//i];
   const author = new RegExp("\\bno" + "am Siegel\\b", "gi");
   const tracked = Bun.spawnSync(["git", "-C", root, "ls-files", "-z"], { stdout: "pipe", stderr: "pipe" });
   if (tracked.exitCode !== 0) throw new Error(tracked.stderr.toString());
@@ -251,12 +252,13 @@ export async function checkRepo(root: string, write = false): Promise<{ failures
       if (bytes.includes(0)) continue;
       let text: string;
       try { text = new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch { continue; }
+      const markers = file.startsWith("hooks/") ? privateMarkers : [...privateMarkers, ...protocolMarkers];
       for (const [index, line] of text.split(/\r?\n/).entries()) {
         const ownerLine = (file === "LICENSE" || /^skills\/[^/]+\/LICENSE$/.test(file)) && /^Copyright \(c\) \d{4} /.test(line)
           || file === "README.md" && /^Reusable agent skills by /.test(line)
           || file === marketFile && /^    "name": "/.test(line);
         const checked = ownerLine ? line.replace(author, "the author") : line;
-        for (const marker of privateMarkers) if (marker.test(checked)) fail(file, index + 1, `private marker ${marker.source}`);
+        for (const marker of markers) if (marker.test(checked)) fail(file, index + 1, `private marker ${marker.source}`);
       }
       if (extname(file).toLowerCase() !== ".md") continue;
       const skill = /^(skills\/[^/]+)\//.exec(file)?.[1];

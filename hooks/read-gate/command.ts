@@ -71,8 +71,7 @@ if (import.meta.main) {
     const home = homedir();
     const root = resolve(import.meta.dir, "../..");
     const harness = process.env.PLUGIN_ROOT || process.argv.includes("--codex") ? "codex" : "claude";
-    const configured = process.env.HARNESS_READ_GATE_ROOTS?.split(":").filter(Boolean);
-    const roots = configured ?? [join(root, "skills"), join(root, "rules"), ...[".agents", ".claude", ".codex", ".omp/agent"].flatMap(name => [join(home, name, "skills"), join(process.cwd(), name, "skills")])];
+    const roots = [join(root, "skills"), join(root, "rules"), ...[".agents", ".claude", ".codex", ".omp/agent"].flatMap(name => ["skills", "rules"].flatMap(kind => [join(home, name, kind), join(process.cwd(), name, kind)]))];
     const stateDir = join(process.env.PLUGIN_DATA ?? process.env.CLAUDE_PLUGIN_DATA ?? join(process.env.XDG_STATE_HOME ?? join(home, ".local/state"), harness), "read-gate");
     const result = handleHook(JSON.parse(await Bun.stdin.text()), { roots: roots.filter(existsSync), stateDir, harness });
     process.stdout.write(JSON.stringify(result));
