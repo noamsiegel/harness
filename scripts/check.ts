@@ -68,7 +68,87 @@ function links(source: string): { target: string; line: number }[] {
   return found;
 }
 
-export async function checkRepo(root: string): Promise<{ failures: string[]; skills: number; files: number }> {
+const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const nonempty = (value: unknown): value is string => typeof value === "string" && !!value.trim();
+
+function validCron(value: unknown): boolean {
+  if (typeof value !== "string") return false;
+  const parts = value.trim().split(/\s+/), bounds = [[0, 59], [0, 23], [1, 31], [1, 12], [0, 6]];
+  return parts.length === 5 && parts.every((part, index) => part.split(",").every(item => {
+    const match = /^(\*|\d+(?:-\d+)?)(?:\/([1-9]\d*))?$/.exec(item);
+    if (!match) return false;
+    if (match[1] === "*") return true;
+    const [start, end = start] = match[1]!.split("-").map(Number), [min, max] = bounds[index]!;
+    return start! >= min! && end! <= max! && start! <= end!;
+  }));
+}
+
+function checkBot(source: string, name: string, skills: string[], fail: (message: string) => void) {
+  const mapping = (value: unknown, keys: string[], label: string): value is Record<string, unknown> => {
+    if (!record(value)) { fail(`${label} must be a mapping`); return false; }
+    for (const key of Object.keys(value)) if (!keys.includes(key)) fail(`unknown ${label} key: ${key}`);
+    return true;
+  };
+  const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(source)?.[1];
+  const metadata: unknown = frontmatter ? Bun.YAML.parse(frontmatter) : undefined;
+  if (!mapping(metadata, ["format", "name", "kind", "mission", "routines", "triggers", "skills", "escalation", "feedback_loop", "memory"], "bot frontmatter")) return;
+  if (metadata.format !== 1) { fail("bot format must be integer 1; unsupported versions are not loaded"); return; }
+  if (!nonempty(metadata.name) || metadata.name.length > 64 || !slug.test(metadata.name)) fail("bot name must be a lowercase slug of at most 64 characters");
+  if (metadata.name !== name) fail("bot name must match directory");
+  if (metadata.kind !== "bot" && metadata.kind !== "project") fail("bot kind must be bot or project");
+  if (!nonempty(metadata.mission)) fail("bot mission must be a nonempty string");
+  if ("routines" in metadata && (!Array.isArray(metadata.routines) || metadata.routines.some(value => !nonempty(value) || /[\r\n\v\f\u0085\u2028\u2029]/u.test(value)))) fail("bot routines must be an array of nonempty one-line strings");
+  if (mapping(metadata.triggers, ["schedules", "events"], "bot triggers")) {
+    const { schedules, events } = metadata.triggers;
+    if (!Array.isArray(schedules)) fail("bot triggers.schedules must be an array");
+    else for (const schedule of schedules) {
+      if (!mapping(schedule, ["cron", "timezone"], "bot schedule")) continue;
+      if (!validCron(schedule.cron)) fail("bot schedule.cron must be five-field numeric cron with valid ranges and positive steps");
+      try {
+        if (!nonempty(schedule.timezone)) throw new Error("missing timezone");
+        new Intl.DateTimeFormat("en", { timeZone: schedule.timezone });
+      } catch { fail("bot schedule.timezone must be an IANA timezone"); }
+    }
+    if (!Array.isArray(events)) fail("bot triggers.events must be an array");
+    else for (const event of events) {
+      if (!mapping(event, ["source", "filter"], "bot event")) continue;
+      if (!nonempty(event.source)) fail("bot event.source must be a nonempty string");
+      if (!record(event.filter) || !Object.keys(event.filter).length || Object.entries(event.filter).some(([key, value]) => !key.trim() || !nonempty(value))) fail("bot event.filter must be a nonempty map of nonempty strings");
+    }
+    if (metadata.kind === "bot" && Array.isArray(schedules) && Array.isArray(events) && !schedules.length && !events.length) fail("bot triggers require at least one schedule or event");
+  }
+  if (!Array.isArray(metadata.skills) || !metadata.skills.length) fail("bot skills must be a nonempty array");
+  else for (const skill of metadata.skills) {
+    if (!mapping(skill, ["name", "external", "source"], "bot skill")) continue;
+    if (!nonempty(skill.name) || skill.name.length > 64 || !slug.test(skill.name)) { fail("bot skill.name must be a lowercase slug of at most 64 characters"); continue; }
+    if (skill.external === true) {
+      try {
+        if (!nonempty(skill.source) || new URL(skill.source).protocol !== "https:") throw new Error("invalid source");
+      } catch { fail("external bot skill.source must be an HTTPS URL"); }
+    } else {
+      if ("external" in skill || "source" in skill) fail("local bot skill must have only a name; mark third-party skills external: true with an HTTPS source");
+      if (!skills.includes(skill.name)) fail(`bot skill not found: ${skill.name}`);
+    }
+  }
+  if (!Array.isArray(metadata.escalation) || !metadata.escalation.length || metadata.escalation.some(value => !nonempty(value))) fail("bot escalation must be a nonempty array of nonempty strings");
+  if (mapping(metadata.feedback_loop, ["signal", "metric", "change", "rollback", "cadence"], "bot feedback_loop")) {
+    for (const key of ["signal", "metric", "change", "rollback", "cadence"]) if (!nonempty(metadata.feedback_loop[key])) fail(`bot feedback_loop.${key} must be a nonempty string`);
+  }
+  if (mapping(metadata.memory, ["sections", "max_chars", "keyed", "writer", "storage"], "bot memory")) {
+    const memory = metadata.memory;
+    if (!Array.isArray(memory.sections) || memory.sections.length !== 2 || memory.sections[0] !== "Now" || memory.sections[1] !== "Remember") fail("bot memory.sections must be [Now, Remember]");
+    if (typeof memory.max_chars !== "number" || !Number.isInteger(memory.max_chars) || memory.max_chars < 1 || memory.max_chars > 2200) fail("bot memory.max_chars must be an integer from 1 to 2200 Unicode characters");
+    if (memory.keyed !== true) fail("bot memory.keyed must be true");
+    if (memory.writer !== "single") fail("bot memory.writer must be single");
+    if (memory.storage !== "local") fail("bot memory.storage must be local");
+  }
+  const body = prose(source).split("\n");
+  for (const title of ["Mission", "Scope", "Routine", "Escalation", "Feedback loop", "Memory", "Harness wiring"]) {
+    if (!body.some(line => line.trimEnd() === `## ${title}`)) fail(`bot requires section: ${title}`);
+  }
+}
+
+export async function checkRepo(root: string): Promise<{ failures: string[]; skills: number; bots: number; files: number }> {
   root = resolve(root);
   const failures: string[] = [];
   const fail = (file: string, line: number, message: string) => failures.push(`${file}:${line}: ${message}`);
@@ -93,6 +173,14 @@ export async function checkRepo(root: string): Promise<{ failures: string[]; ski
     try { if (!(await stat(join(root, "skills", name, "LICENSE"))).isFile()) throw new Error("not a file"); }
     catch { fail(file, 1, "skill requires a LICENSE file"); }
   }
+  let bots: string[] = [];
+  try { bots = (await readdir(join(root, "bots"), { withFileTypes: true })).filter(entry => entry.isDirectory()).map(entry => entry.name).sort(); }
+  catch (error) { if (!record(error) || error.code !== "ENOENT") throw error; }
+  for (const name of bots) {
+    const file = `bots/${name}/BOT.md`;
+    try { checkBot(await readFile(join(root, file), "utf8"), name, skills, message => fail(file, 1, message)); }
+    catch (error) { fail(file, 1, `cannot read bot: ${error instanceof Error ? error.message : error}`); }
+  }
   const marketFile = ".claude-plugin/marketplace.json";
   try {
     const market = JSON.parse(await readFile(join(root, marketFile), "utf8"));
@@ -111,7 +199,7 @@ export async function checkRepo(root: string): Promise<{ failures: string[]; ski
   // Escape or split the patterns so the scanner's own source obeys its policy.
   const privateMarkers = [
     /\/Users\//i, /\/home\/[a-z]/i, /\.pai\//i, /rule:\/\//i, /skill:\/\//i,
-    /acc_[0-9a-f]{8}/i, /\bnoam\b/i, /main[s]tay/i, /tailf28[a]84/i,
+    /acc_[0-9a-f]{8}/i, new RegExp("\\bno" + "am\\b", "i"), /main[s]tay/i, /tailf28[a]84/i,
     /mac[-]studio/i, /open[b]ao/i, /1pass[w]ord/i,
   ];
   const author = new RegExp("\\bno" + "am Siegel\\b", "gi");
@@ -154,11 +242,11 @@ export async function checkRepo(root: string): Promise<{ failures: string[]; ski
       }
     } catch (error) { fail(file, 1, `cannot scan tracked file: ${error instanceof Error ? error.message : error}`); }
   }
-  return { failures, skills: skills.length, files: files.length };
+  return { failures, skills: skills.length, bots: bots.length, files: files.length };
 }
 
 if (import.meta.main) {
   const result = await checkRepo(resolve(import.meta.dir, ".."));
   if (result.failures.length) { console.error(result.failures.join("\n")); process.exit(1); }
-  console.log(`Checked ${result.skills} skill(s), marketplace and ${result.files} tracked files.`);
+  console.log(`Checked ${result.skills} skill(s), ${result.bots} bot(s), marketplace and ${result.files} tracked files.`);
 }

@@ -27,3 +27,13 @@ cd skills/create-video/Tools && bun test
 ```
 
 Run the added skill's own tests too and wire them into CI. Before publication, scan for secrets with `gitleaks dir skills/<name> --no-banner`.
+
+## Bots and Projects
+
+Add one definition at `bots/<name>/BOT.md`. Start with the [create-agent skill](skills/create-agent/SKILL.md), its [frontmatter schema and harness wiring](skills/create-agent/references/bot-format.md), and the [Bot](skills/create-agent/Templates/bot.md) or [Project](skills/create-agent/Templates/project.md) template.
+
+Require `format: 1`; unknown versions fail closed. Use `kind: bot` for recurring work or `kind: project` for finite acceptance and archive conditions. Declare cron schedules with timezones or filtered event sources, public skills, escalation boundaries, all five feedback-loop fields and bounded local memory (`max_chars`: integer 1-2200 Unicode code points). Optional `routines` contains nonempty one-line summaries. Aim under about 400 frontmatter tokens; fetch the detailed body before action. Include every required body section. Referenced local skills must exist here; third-party skills need `external: true` and an HTTPS source.
+
+Keep the definition public and harness-neutral. Store identities, accounts, credentials, approved destinations, trigger IDs and live Now/Remember memory only in local runner configuration or state. Triggers do not authorize writes. OMP, Claude Code and Codex wiring uses available host features with explicit activation approval, never a bundled runner service. Unsupported triggers stay disabled; manual invocation remains valid.
+
+Stage intended bot Markdown so `bun scripts/check.ts` checks its links as well as every definition's schema and referenced skills. For validator changes, add a focused failing-then-passing regression and mutation-check its assertions with rejected definitions and disabled validation. Before publication, run `bun test ./scripts` and scan `bots/` with `gitleaks dir bots --no-banner --redact`.
