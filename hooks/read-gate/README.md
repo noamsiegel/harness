@@ -7,12 +7,14 @@ The [progressive-disclosure contract](../../skills/create-skill/references/discl
 The root `package.json` declares `omp.extensions: ["./hooks/read-gate/omp.ts"]`, so installing the `harness` marketplace bundle loads the extension on the next session startup. Adding an extension requires restarting the session, not merely reloading skills.
 
 Successful complete `read` results for `skill://<name>/<file>`, `rule://<name>` and plain paths qualify only when producer metadata resolves the actual file. Metadata uses `details.resolvedPath` or a path-valued `details.meta.source`. An excerpt or truncated result never qualifies. Use the host's full raw-read selector when its preview is incomplete.
-Host secret placeholders count as delivered content when each strict OMP placeholder replaces non-empty text on the same source line and all surrounding text matches exactly.
-Redacted producer paths qualify only when they match exactly one known requirement or active private-instructions path and its current complete body; unresolved, ambiguous or unreadable deliveries are logged without recording a receipt or poisoning later reads.
+Host secret placeholders count as delivered content only when their HMAC base and case hint authenticate the exact source substring using OMP's existing private placeholder key; labels must follow the host's sanitized friendly-name format, and all surrounding text stays exact.
+Redacted producer paths qualify only when authenticated substitutions match exactly one known requirement or active private-instructions path and its current complete body; missing or invalid keys, unsupported token schemes and rejected deliveries are logged without a receipt or poisoning later reads.
+An existing literal path always identifies its own file, but a replayed authentic path token remains indistinguishable from fresh host redaction if the literal file disappears before receipt verification.
 
 Native slash skill loads qualify through the host's `skill-prompt` custom message with its trusted `details.path` and delivered content. A user-written message cannot supply that provenance.
 
-The extension discovers the plugin's skill/rule roots, installed user and project roots, and host-resolved skill directories. An installation with additional roots can call the exported extension factory with `roots`, `home` and `stateDir` options. A private harness can import the installed public extension rather than maintaining a fork.
+The extension discovers the plugin's skill/rule roots, installed user and project roots, and host-resolved skill directories. An installation with additional roots can call the exported extension factory with `roots`, `home`, `stateDir` and an explicit `placeholderKeyPath` option. Otherwise the extension uses the host's own key-path resolver; it never creates or replaces a placeholder key. A private harness can import the installed public extension rather than maintaining a fork.
+Wrapper extensions must resolve the key path through their own host entrypoint and pass `placeholderKeyPath`, because OMP does not resolve host-only module imports inside nested filesystem modules.
 
 ## Claude Code and Codex
 

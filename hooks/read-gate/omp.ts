@@ -13,8 +13,18 @@ type API = {
   on(name: "message_end", handler: (event: { message: Message }, ctx: Context) => unknown): void;
   on(name: "session_compact" | "session_clear" | "session_branch" | "session_tree", handler: (event: unknown, ctx: Context) => unknown): void;
 };
-export type Options = { roots?: string[]; stateDir?: string; home?: string };
-export default function readGate(pi: API, options: Options = {}): void {
+export type Options = { roots?: string[]; stateDir?: string; home?: string; placeholderKeyPath?: string };
+export default async function readGate(pi: API, options: Options = {}): Promise<void> {
+  let placeholderKeyPath: string | (() => string) | undefined = options.placeholderKeyPath;
+  if (placeholderKeyPath === undefined) {
+    try {
+      // Host-only module: absent in standalone Bun/offline adapters, so a static import cannot work.
+      const host = await import("@oh-my-pi/pi-utils");
+      placeholderKeyPath = () => host.getSecretPlaceholderKeyPath();
+    } catch {
+      // Exact reads still work; substitutions fail closed without the host's key-location contract.
+    }
+  }
   const home = options.home ?? homedir();
   const root = resolve(import.meta.dir, "../..");
   const stateDir = options.stateDir ?? join(process.env.XDG_STATE_HOME ?? join(home, ".local/state"), "omp/read-gate");
@@ -25,7 +35,7 @@ export default function readGate(pi: API, options: Options = {}): void {
     const id = JSON.stringify(scope);
     const roots = [...new Set([...(options.roots ?? []), join(root, "skills"), join(root, "rules"), ...["skills", "rules"].flatMap(kind => [join(home, ".agents", kind), join(home, ".claude", kind), join(home, ".codex", kind), join(home, ".omp/agent", kind), join(ctx.cwd, ".agents", kind), join(ctx.cwd, ".claude", kind), join(ctx.cwd, ".codex", kind), join(ctx.cwd, ".omp", kind)]), ...(ctx.skills ?? []).map(s => dirname(s.filePath))])].filter(existsSync);
     if (!engines.has(id)) {
-      const engine = new ReadGate(roots, stateDir);
+      const engine = new ReadGate(roots, stateDir, placeholderKeyPath);
       const file = join(stateDir, "receipts", encodeURIComponent(scope.session), encodeURIComponent(scope.agent) + ".json");
       if (existsSync(file)) {
         engine.restore(scope, JSON.parse(readFileSync(file, "utf8")));

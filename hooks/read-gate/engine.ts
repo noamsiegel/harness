@@ -1,5 +1,5 @@
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { createHash } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 
 export type Scope = { session: string; agent: string; coverage?: "agent" | "session" };
@@ -11,12 +11,63 @@ export type Decision = { allowed: boolean; reason?: string; gates: string[]; req
 const hash = (text: string) => createHash("sha256").update(text).digest("hex");
 const key = (scope: Scope) => JSON.stringify([scope.session, scope.agent]);
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
-const ompPlaceholder = /\$\$(?:[A-Z0-9]{1,32}_)?[A-Z0-9]{12}(?::[ULCM])?\$\$/;
-function deliveredLine(line: string, delivered: string | undefined): boolean {
-  if (delivered === line) return true;
-  if (!delivered?.includes("$$")) return false;
-  const parts = delivered.split(ompPlaceholder);
-  return parts.length > 1 && new RegExp("^" + parts.map(part => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".+") + "$").test(line);
+type PlaceholderKeyPath = string | (() => string);
+type LineMatcher = { matches(line: string, delivered: string | undefined): boolean; failure?: string };
+const ompPlaceholder = /\$\$(?:([A-Z0-9]{1,32})_)?([A-Z0-9]{12})(?::([ULCM]))?\$\$/;
+
+function authenticatedLines(keyPath?: PlaceholderKeyPath): LineMatcher {
+  let secretKey: string | undefined;
+  const matcher: LineMatcher = { matches };
+  function authenticate(token: RegExpMatchArray, value: string): boolean {
+    if (value.length < 8 || /[\r\n\u2028\u2029]/.test(value)) return false;
+    if (secretKey === undefined) {
+      try {
+        if (keyPath === undefined) throw new Error();
+        const value = readFileSync(typeof keyPath === "function" ? keyPath() : keyPath, "utf8").trim();
+        if (!/^[A-Za-z0-9_-]{43}$/.test(value)) throw new Error();
+        secretKey = value;
+      } catch {
+        matcher.failure = "host placeholder key is unavailable or invalid";
+        return false;
+      }
+    }
+    const letters = value.replace(/[^A-Za-z]/g, "");
+    const hint = !letters ? undefined : letters === letters.toUpperCase() ? "U" : letters === letters.toLowerCase() ? "L" : letters[0] === letters[0]!.toUpperCase() && letters.slice(1) === letters.slice(1).toLowerCase() ? "C" : "M";
+    if (token[3] !== hint) return false;
+    const normalized = value.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+    if (token[1] && normalized && (token[1].includes(normalized) || token[1].length === 32 && normalized.startsWith(token[1]))) return false;
+    // OMP 19.8.6 secrets/placeholder.ts: first 8 HMAC-SHA256 bytes, least-significant base36 digit first.
+    let digest = createHmac("sha256", secretKey).update(value).digest().readBigUInt64BE();
+    let base = "";
+    for (let i = 0; i < 12; i++, digest /= 36n) base += "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"[Number(digest % 36n)];
+    return token[2] === base;
+  }
+  function matches(line: string, delivered: string | undefined): boolean {
+    if (delivered === line) return true;
+    if (!delivered?.includes("$$")) return false;
+    const tokens = [...delivered.matchAll(new RegExp(ompPlaceholder.source, "g"))];
+    if (!tokens.length) return false;
+    const align = (index: number, sourceAt: number, deliveredAt: number): boolean => {
+      if (index === tokens.length) return line.slice(sourceAt) === delivered.slice(deliveredAt);
+      const token = tokens[index]!;
+      const literal = delivered.slice(deliveredAt, token.index);
+      if (!line.startsWith(literal, sourceAt)) return false;
+      const start = sourceAt + literal.length;
+      const nextAt = token.index! + token[0].length;
+      const suffix = delivered.slice(nextAt, tokens[index + 1]?.index);
+      let end = suffix ? line.indexOf(suffix, start + 8) : index === tokens.length - 1 ? line.length : start + 8;
+      while (end >= start + 8 && end <= line.length) {
+        if (authenticate(token, line.slice(start, end)) && align(index + 1, end, nextAt)) return true;
+        if (matcher.failure) return false;
+        if (suffix) end = line.indexOf(suffix, end + 1);
+        else if (index === tokens.length - 1) break;
+        else end++;
+      }
+      return false;
+    };
+    return align(0, 0, 0);
+  }
+  return matcher;
 }
 export const sideEffect = (action: Action) => !/^(read|grep|glob|find|web_search|Read|Glob|Grep|WebSearch)$/i.test(action.tool);
 function glob(pattern: string, value: string): boolean {
@@ -54,22 +105,26 @@ function declarations(root: string): string[] {
 }
 
 /** Full source lines must be delivered, not merely mentioned or fetched by a script. */
-export function completeBody(source: string, output: string): boolean {
+function matchesBody(source: string, output: string, matcher: LineMatcher): boolean {
   const expected = source.replace(/\r\n/g, "\n").replace(/\n$/, "").split("\n");
   const actual = output.replace(/\r\n/g, "\n").split("\n");
   for (let start = 0; start < actual.length; start++) {
     if (expected.every((line, index) => {
       const delivered = actual[start + index];
       const unnumbered = delivered?.replace(/^\s*\d+[:|\t→]/, "");
-      return deliveredLine(line, delivered) || deliveredLine(line, unnumbered) || deliveredLine(line, unnumbered?.replace(/^ /, ""));
+      return matcher.matches(line, delivered) || matcher.matches(line, unnumbered) || matcher.matches(line, unnumbered?.replace(/^ /, ""));
     })) return true;
   }
   return false;
 }
 
+export function completeBody(source: string, output: string, placeholderKeyPath?: PlaceholderKeyPath): boolean {
+  return matchesBody(source, output, authenticatedLines(placeholderKeyPath));
+}
+
 export class ReadGate {
   private scopes = new Map<string, Snapshot>();
-  constructor(readonly roots: string[], readonly stateDir: string) {}
+  constructor(readonly roots: string[], readonly stateDir: string, private readonly placeholderKeyPath?: PlaceholderKeyPath) {}
   private state(scope: Scope): Snapshot {
     if (!scope.session || !scope.agent) throw new Error("read-gate needs trusted session and agent identity");
     const id = key(scope);
@@ -96,9 +151,10 @@ export class ReadGate {
     if (!delivery.successful || !delivery.complete || delivery.kind === "search") return false;
     const state = this.state(scope);
     const redacted = ompPlaceholder.test(delivery.path);
+    const matcher = authenticatedLines(this.placeholderKeyPath);
     let path: string, source: string;
     try {
-      if (redacted) {
+      if (redacted && !existsSync(delivery.path)) {
         const prefix = delivery.path.slice(0, ompPlaceholder.exec(delivery.path)!.index);
         const directory = dirname(prefix + "_");
         const deliveredPath = directory === "." ? delivery.path : join(realpathSync(directory), delivery.path.slice(directory.length));
@@ -107,8 +163,8 @@ export class ReadGate {
           const local = join(dirname(skill), "local/instructions.md");
           if (existsSync(local)) candidates.add(realpathSync(local));
         }
-        const matches = [...candidates].filter(candidate => deliveredLine(candidate, deliveredPath));
-        if (matches.length !== 1) return this.rejectDelivery(scope, matches.length ? "ambiguous redacted source path" : "no requirement matches redacted source path");
+        const matches = [...candidates].filter(candidate => matcher.matches(candidate, deliveredPath));
+        if (matches.length !== 1) return this.rejectDelivery(scope, matcher.failure ?? (matches.length ? "ambiguous redacted source path" : "redacted source path is unknown or unauthenticated"));
         path = matches[0]!;
       } else path = realpathSync(delivery.path);
       source = readFileSync(path, "utf8");
@@ -118,7 +174,7 @@ export class ReadGate {
     // A native skill loader strips frontmatter; ordinary reads do not.
     const rendered = delivery.pluginRoot === undefined ? source : source.replace(/\$\{(?:CLAUDE|OMP)_PLUGIN_ROOT\}/g, () => delivery.pluginRoot!);
     const body = delivery.kind === "skill" ? rendered.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "").trim() : rendered;
-    if (!completeBody(body, delivery.text)) return redacted ? this.rejectDelivery(scope, "redacted source body is incomplete or changed") : false;
+    if (!matchesBody(body, delivery.text, matcher)) return this.rejectDelivery(scope, matcher.failure ?? "source body is incomplete, changed or contains unauthenticated placeholders");
     state.receipts[path] = hash(source);
     if (path.endsWith("/SKILL.md")) {
       const candidates = new Set([delivery.path]);
