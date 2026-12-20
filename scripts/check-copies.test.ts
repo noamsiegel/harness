@@ -25,8 +25,8 @@ test("outbox copy drift, a missing sender and a new skill copy fail; identical c
     const mutant = new Function("readFile", "readdir", "join", "return (" + mutation + ")")(readFile, readdir, join) as typeof checkCopies;
     expect(await mutant(root)).not.toContain("skills/create-video/Tools/review-outbox.ts");
     await put("create-video", canonical);
-    await put("presentations", canonical + "// drift\n");
-    expect(await checkCopies(root)).toEqual(["skills/presentations/Tools/review-outbox.ts"]);
+    await put("create-presentation", canonical + "// drift\n");
+    expect(await checkCopies(root)).toEqual(["skills/create-presentation/Tools/review-outbox.ts"]);
     await rm(join(root, "skills/create-video"), { recursive: true });
     expect(await checkCopies(root)).toContain("skills/create-video/Tools/review-outbox.ts");
   } finally { await rm(root, { recursive: true, force: true }); }

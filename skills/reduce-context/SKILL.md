@@ -1,14 +1,18 @@
 ---
-name: context-engineering
+name: reduce-context
 description: "Reduce code context for LLM consumption. USE WHEN token optimization, reduce context, inherent context, context bloat, token efficiency, OR sub-agents analyze token usage."
 license: MIT
 ---
 
-# Context engineering
+# reduce-context
 
 Systematic approach to reducing inherent context in code for efficient LLM consumption. Treats the context window as programmable RAM that must be managed like a finite system resource.
 
 Preserve behavior, validation, security controls and necessary rationale. Token savings never justify dropping required data or error handling. Treat size and token figures in this skill as review heuristics, not measured model limits; use the target tokenizer and observed retrieval behavior when available.
+
+Original context-reduction workflows, first developed with skill scaffolding from [Daniel Miessler's Personal AI Infrastructure](https://github.com/danielmiessler/Personal_AI_Infrastructure/tree/fec59c253b0a030919263f9a08f7477f388dba4c) (MIT). The original upstream scaffold revision is not recorded.
+
+See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the retained scaffold license.
 
 ## Workflow Routing
 

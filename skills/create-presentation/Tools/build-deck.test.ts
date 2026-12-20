@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 let root: string;
 const tool = join(import.meta.dir, "build-deck.ts");
@@ -41,7 +41,7 @@ test("offline build fails closed on a missing or corrupt font cache", () => {
   expect(missing.exitCode).toBe(1);
   const cache = missing.stderr.toString().match(/Offline font cache missing: (.+)/)?.[1];
   expect(cache).toBeDefined();
-  expect(dirname(cache!)).toBe(join(root, "cache", "presentations"));
+  expect(dirname(cache!)).toBe(join(root, "cache", "create-presentation"));
   mkdirSync(dirname(cache!), { recursive: true });
   // Explicitly corrupt synthetic data, not a bundled or downloaded font.
   const faces = ["Instrument Serif", "Instrument Serif", "Geist", "Geist Mono"].map((family) =>
@@ -91,4 +91,28 @@ test("a deck without a GSAP marker builds without GSAP", () => {
   fakeFonts(run(source, join(root, "out.html")).stderr.toString().match(/Offline font cache missing: (.+)/)![1]);
   const result = run(source, join(root, "out.html"));
   expect(result.exitCode).toBe(0);
+});
+
+test("offline builds reuse legacy font caches and still validate legacy GSAP", () => {
+  const source = join(root, "source.html"), output = join(root, "out.html");
+  writeFileSync(source, "<style>/*FONTS*/</style>");
+  const cache = run(source, output).stderr.toString().match(/Offline font cache missing: (.+)/)![1];
+  const legacy = join(root, "cache", "presentations");
+  fakeFonts(join(legacy, basename(cache)));
+  expect(run(source, output).exitCode).toBe(0);
+  expect(readFileSync(output, "utf8")).toContain("data:font/woff2;base64,");
+  writeFileSync(source, "/*FONTS*/<script>/*GSAP*/</script>");
+  const gsapCache = run(source, output).stderr.toString().match(/Offline GSAP cache missing: (.+)/)![1];
+  writeFileSync(join(legacy, basename(gsapCache)), "window.gsap = { tampered: true };");
+  const invalid = run(source, output);
+  expect(invalid.exitCode).toBe(1);
+  expect(invalid.stderr.toString()).toContain("does not match the pinned SHA-256");
+  expect(invalid.stderr.toString()).toContain(`remove ${join(legacy, basename(gsapCache))} and rebuild online`);
+  // A corrupt current cache must not silently fall back to older valid bytes.
+  fakeFonts(cache);
+  writeFileSync(cache, readFileSync(cache, "utf8").replaceAll(Buffer.from("wOF2fake").toString("base64"), "YmFk"));
+  writeFileSync(source, "/*FONTS*/");
+  const currentInvalid = run(source, output);
+  expect(currentInvalid.exitCode).toBe(1);
+  expect(currentInvalid.stderr.toString()).toContain("Cached font is not WOFF2");
 });

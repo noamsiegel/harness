@@ -14,7 +14,7 @@ Requirements: Bun for building; uv/uvx and Playwright Chromium for verification.
 
 ```bash
 set -e
-SKILL="/path/to/presentations"
+SKILL="/path/to/create-presentation"
 DECK="/path/to/your-deck"
 mkdir -p "$DECK"
 cp "$SKILL/Templates/deck.src.html" "$DECK/deck.src.html"
@@ -34,7 +34,7 @@ bun "$SKILL/Tools/build-deck.ts" "$DECK/deck.src.html" "$DECK/deck.html"
 bun "$SKILL/Tools/build-deck.ts" "$DECK/deck.src.html" "$DECK/deck.html" --offline
 ```
 
-Build output is a separate single HTML file. Cache for fonts and GSAP: `${XDG_CACHE_HOME:-$HOME/.cache}/presentations/`. Latin subset only; choose a different approved font strategy for non-Latin talks. Source and output paths must differ. Missing/duplicate font markers, duplicate GSAP markers, incomplete caches, HTTP errors, invalid font data and a GSAP file that misses its pinned SHA-256 fail the build. To upgrade GSAP, change `gsapVersion` and `gsapSha256` together in `build-deck.ts`. No fonts, GSAP or generated decks belong in the skill's Git directory.
+Build output is a separate single HTML file. Cache for fonts and GSAP: `${XDG_CACHE_HOME:-$HOME/.cache}/create-presentation/`. Existing files in the former `presentations/` cache remain readable when the corresponding new cache file is absent; downloads use the new directory. Latin subset only; choose a different approved font strategy for non-Latin talks. Source and output paths must differ. Missing/duplicate font markers, duplicate GSAP markers, incomplete caches, HTTP errors, invalid font data and a GSAP file that misses its pinned SHA-256 fail the build. To upgrade GSAP, change `gsapVersion` and `gsapSha256` together in `build-deck.ts`. No fonts, GSAP or generated decks belong in the skill's Git directory.
 
 ## Verify
 

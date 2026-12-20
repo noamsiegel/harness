@@ -139,7 +139,7 @@ def main():
         "title-zero-budget": 'class="slide active title" data-budget="0"',
         "zero-budget": 'class="slide active" data-budget="0"',
     }
-    with tempfile.TemporaryDirectory(prefix="presentations-mutations-") as directory:
+    with tempfile.TemporaryDirectory(prefix="create-presentation-mutations-") as directory:
         root = Path(directory)
         for name, content, expected in cases:
             deck = root / f"{name}.html"

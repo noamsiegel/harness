@@ -11,7 +11,8 @@ INPUT must contain exactly one /*FONTS*/ marker and at most one /*GSAP*/ marker
 (write it as <script>/*GSAP*/</script>). OUTPUT must differ from INPUT.
 Fetches Instrument Serif (regular/italic), Geist and Geist Mono from Google Fonts, and
 GSAP 3.15.1 from jsDelivr, checked against a pinned SHA-256.
-Caches both under $XDG_CACHE_HOME/presentations (or ~/.cache/presentations).
+Caches both under $XDG_CACHE_HOME/create-presentation (or ~/.cache/create-presentation).
+Reads the former presentations cache when the corresponding new file is absent.
 --offline requires a populated cache and never fetches. First build needs internet.
 Only fonts and GSAP are bundled; keep images, styles and other scripts inline in the source.
 `;
@@ -30,7 +31,9 @@ if (paths.length !== 2 || paths.some((arg) => arg.startsWith("--"))) {
 const fontUrl = "https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap";
 const userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 const key = createHash("sha256").update(fontUrl + userAgent).digest("hex").slice(0, 16);
-const cacheDir = join(process.env.XDG_CACHE_HOME || join(homedir(), ".cache"), "presentations");
+const cacheRoot = process.env.XDG_CACHE_HOME || join(homedir(), ".cache");
+const cacheDir = join(cacheRoot, "create-presentation");
+const legacyCacheDir = join(cacheRoot, "presentations");
 const cache = join(cacheDir, `fonts-${key}.css`);
 const gsapVersion = "3.15.1";
 const gsapUrl = `https://cdn.jsdelivr.net/npm/gsap@${gsapVersion}/dist/gsap.min.js`;
@@ -46,16 +49,17 @@ async function fetchResource(url: string) {
   return response;
 }
 
-function checkGsap(code: string) {
+function checkGsap(code: string, cachePath = gsapCache) {
   if (createHash("sha256").update(code).digest("hex") !== gsapSha256) {
-    throw new Error(`GSAP does not match the pinned SHA-256 for ${gsapVersion}; remove ${gsapCache} and rebuild online`);
+    throw new Error(`GSAP does not match the pinned SHA-256 for ${gsapVersion}; remove ${cachePath} and rebuild online`);
   }
   return code;
 }
 
 async function gsap() {
-  const cached = Bun.file(gsapCache);
-  if (await cached.exists()) return checkGsap(await cached.text());
+  const current = Bun.file(gsapCache);
+  const cached = await current.exists() ? current : Bun.file(join(legacyCacheDir, `gsap-${gsapVersion}.min.js`));
+  if (await cached.exists()) return checkGsap(await cached.text(), cached.name);
   if (offline) throw new Error(`Offline GSAP cache missing: ${gsapCache}`);
   const code = checkGsap(await (await fetchResource(gsapUrl)).text());
   await mkdir(cacheDir, { recursive: true });
@@ -79,7 +83,8 @@ function validateFonts(css: string) {
 }
 
 async function fonts() {
-  const cached = Bun.file(cache);
+  const current = Bun.file(cache);
+  const cached = await current.exists() ? current : Bun.file(join(legacyCacheDir, `fonts-${key}.css`));
   if (await cached.exists()) {
     const css = await cached.text();
     validateFonts(css);

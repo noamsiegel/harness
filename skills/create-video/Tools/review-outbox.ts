@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 
 export type ReviewItem = { id: string; target: Record<string, unknown>; text: string };
-export type ReviewBatch = { schema: "review-batch/1"; id: string; source: { skill: "create-artifact" | "create-video" | "presentations"; ref: string }; createdAt: string; final: boolean; items: ReviewItem[] };
+export type ReviewBatch = { schema: "review-batch/1"; id: string; source: { skill: "create-artifact" | "create-video" | "create-presentation"; ref: string }; createdAt: string; final: boolean; items: ReviewItem[] };
 export type Disposition = { status: "applied" | "declined" | "needs-evidence"; reason?: string };
 type Receipt = ReviewBatch & { dispositions: Record<string, Disposition> };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -15,7 +15,7 @@ export function validReviewBatch(value: unknown): value is ReviewBatch {
   const b = value as ReviewBatch;
   return Object.keys(b).every(k => ["schema", "id", "source", "createdAt", "final", "items"].includes(k)) &&
     b.schema === "review-batch/1" && uuid.test(b.id) && !!b.source &&
-    Object.keys(b.source).every(k => ["skill", "ref"].includes(k)) && ["create-artifact", "create-video", "presentations"].includes(b.source.skill) && typeof b.source.ref === "string" && b.source.ref.length > 0 && b.source.ref.length <= 500 &&
+    Object.keys(b.source).every(k => ["skill", "ref"].includes(k)) && ["create-artifact", "create-video", "create-presentation"].includes(b.source.skill) && typeof b.source.ref === "string" && b.source.ref.length > 0 && b.source.ref.length <= 500 &&
     typeof b.createdAt === "string" && Number.isFinite(Date.parse(b.createdAt)) && typeof b.final === "boolean" &&
     Array.isArray(b.items) && b.items.length > 0 && b.items.length <= 100 && new Set(b.items.map(i => i?.id)).size === b.items.length &&
     b.items.every(i => i && Object.keys(i).every(k => ["id", "target", "text"].includes(k)) && itemId.test(i.id) && typeof i.text === "string" && !!i.text.trim() && i.text.length <= 20000 && i.target && typeof i.target === "object" && !Array.isArray(i.target)) &&

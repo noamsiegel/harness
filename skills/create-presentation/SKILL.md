@@ -1,11 +1,11 @@
 ---
-name: presentations
+name: create-presentation
 description: "Build polished, evidence-grounded talk decks, timed scripts and Q&A backups as offline HTML. USE WHEN make a presentation, create a talk deck, prepare slides, write a timed talk, or verify an HTML presentation."
 license: MIT
 compatibility: "Bun for building; Python 3, uv/uvx and Playwright 1.58.0 Chromium for verification. First asset build and dependency setup need internet; cached builds and tests run offline."
 ---
 
-# presentations
+# create-presentation
 
 Turn a presenter's story into a rehearsable, source-grounded deck.
 

@@ -1,5 +1,9 @@
 # Third-party notices
 
+## HyperFrames v0.9.96
+
+Rendering contracts follow [HyperFrames by HeyGen and its contributors](https://github.com/heygen-com/hyperframes/tree/230e5cd5a64ef9ec250105edf1c3df27ac98b0c8), licensed under [Apache-2.0](https://github.com/heygen-com/hyperframes/blob/230e5cd5a64ef9ec250105edf1c3df27ac98b0c8/LICENSE). The engine is installed separately, not bundled here. The narration, teaching workflow and review tooling are original to this project.
+
 ## GSAP 3.14.2
 
 Copyright GreenSock, Inc., a Webflow company. Distributed under the Webflow/GreenSock Standard "No Charge" License, not this skill's MIT license.

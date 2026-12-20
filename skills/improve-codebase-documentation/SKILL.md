@@ -8,6 +8,10 @@ license: MIT
 
 Make existing codebase knowledge accurate, discoverable, and maintainable.
 
+Original documentation synthesis informed by [PEP 257](https://peps.python.org/pep-0257/), [Diataxis](https://diataxis.fr/) and [Write the Docs](https://www.writethedocs.org/guide/writing/beginners-guide-to-docs/), with progressive-disclosure ideas adapted from [Cody Engel's axi-axi](https://github.com/CodyEngel/axi-axi/tree/405850d4e5c715a514f4b82b9dec5e58a38658a3) (Apache-2.0). This is not an AXI compliance guide.
+
+See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the adaptation and retained upstream license.
+
 ## Progressive Load
 
 1. Read [Policy.md](Policy.md#progressive-disclosure), starting with Progressive Disclosure and Evidence and Ownership.
