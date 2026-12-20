@@ -793,7 +793,7 @@ if (name === "ssh" && args[5].includes("ioreg")) {
     for (const scenario of scenarios) {
       await writeFile(config, JSON.stringify(scenario.config)); await writeFile(calls, "");
       const env = { PATH: `${bin}:${process.env.PATH}`, XDG_CONFIG_HOME: join(dir, "config"), WATCH_CALLS: calls, LOCAL_IDLE: String(scenario.local), REMOTE_IDLES: JSON.stringify(scenario.remotes) };
-      const result = await invoke(["--project", dir, "watch", "--profile", "pr"], env);
+      const result = await invoke(["--project", dir, "watch", "--profile", "pr", "--player", "quicktime"], env);
       expect(result.code).toBe(0); expect(result.stdout).toContain("opened");
       const commands = (await readFile(calls, "utf8")).trim().split("\n").map(line => JSON.parse(line) as { name: string; args: string[] });
       expect(commands.filter(call => call.name === "ssh" && call.args[5]!.includes("ioreg")).length).toBe(scenario.probes);
@@ -826,8 +826,53 @@ if (name === "ssh" && args[5].includes("ioreg")) {
       await writeFile(join(dir, "dist/demo-pr.mp4"), "verified export");
     }
     await writeFile(config, JSON.stringify({ watchHosts: ["-oProxyCommand=bad"] })); await writeFile(calls, "");
-    const invalid = await invoke(["--project", dir, "watch", "--profile", "pr"], { PATH: `${bin}:${process.env.PATH}`, XDG_CONFIG_HOME: join(dir, "config"), WATCH_CALLS: calls, LOCAL_IDLE: "600", REMOTE_IDLES: "{}" });
+    const invalid = await invoke(["--project", dir, "watch", "--profile", "pr", "--player", "quicktime"], { PATH: `${bin}:${process.env.PATH}`, XDG_CONFIG_HOME: join(dir, "config"), WATCH_CALLS: calls, LOCAL_IDLE: "600", REMOTE_IDLES: "{}" });
     expect(invalid.code).toBe(2); expect(invalid.stdout).toContain("INVALID_CONFIG"); expect(await readFile(calls, "utf8")).toBe("");
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test("watch opens the review page beside the verified MP4, locally or on the active host", async () => {
+  if (process.platform !== "darwin") return;
+  const dir = await mkdtemp(join(tmpdir(), "create-video-watch-page-")), bin = join(dir, "bin"), calls = join(dir, "calls.jsonl"), page = join(dir, "dist/demo-pr-review.html");
+  try {
+    await mkdir(bin); await mkdir(join(dir, "config/create-video"), { recursive: true }); await mkdir(join(dir, "dist"));
+    const m = manifest();
+    await writeFile(join(dir, "video.json"), JSON.stringify(m));
+    await writeFile(join(dir, "timeline.json"), JSON.stringify(buildTimeline(m, measured())));
+    await writeFile(join(dir, "dist/demo-pr.mp4"), "verified export");
+    await writeFile(join(dir, "dist/demo-pr.vtt"), "WEBVTT\n\n00:00:00.150 --> 00:00:02.150\nA synthetic example.\n");
+    await writeFile(join(dir, "dist/demo-pr-provenance.json"), JSON.stringify({ artifact_sha256: hash("verified export"), frame_check: { passed: true }, content_scan: { passed: true }, timeline_sha256: hash(await readFile(join(dir, "timeline.json"))) }));
+    for (const name of ["ioreg", "ssh", "rsync", "open", "osascript"]) {
+      await writeFile(join(bin, name), `#!${process.execPath}
+import { appendFileSync } from "node:fs";
+const name = ${JSON.stringify(name)}, args = process.argv.slice(2);
+appendFileSync(process.env.WATCH_CALLS, JSON.stringify({name, args}) + "\\n");
+if (name === "ioreg") console.log('"HIDIdleTime" = ' + Number(process.env.LOCAL_IDLE) * 1e9);
+if (name === "ssh" && args[5].includes("ioreg")) console.log(JSON.parse(process.env.REMOTE_IDLES)[args[4]]);
+`);
+      await chmod(join(bin, name), 0o755);
+    }
+    const watch = async (config: object, remotes: object) => {
+      await writeFile(join(dir, "config/create-video/config.json"), JSON.stringify(config)); await writeFile(calls, "");
+      const result = await invoke(["--project", dir, "watch", "--profile", "pr"], { PATH: `${bin}:${process.env.PATH}`, XDG_CONFIG_HOME: join(dir, "config"), WATCH_CALLS: calls, LOCAL_IDLE: "600", REMOTE_IDLES: JSON.stringify(remotes) });
+      const text = await readFile(calls, "utf8");
+      return { result, commands: text.trim() ? text.trim().split("\n").map(line => JSON.parse(line) as { name: string; args: string[] }) : [] };
+    };
+    const local = await watch({}, {});
+    expect(local.result.code).toBe(0);
+    expect(local.commands).toEqual([{ name: "open", args: [page] }]);
+    const html = await readFile(page, "utf8");
+    expect(html).toContain('src="demo-pr.mp4"'); expect(html).toContain("Show one card."); expect(html).toContain("A synthetic example.");
+    const remote = await watch({ watchHosts: ["work"] }, { work: 10 });
+    expect(remote.commands.find(call => call.name === "rsync")!.args).toEqual(["-e", "ssh -o BatchMode=yes -o ConnectTimeout=5", join(dir, "dist/demo-pr.mp4"), page, "work:~/Movies/create-video/"]);
+    expect(remote.commands.at(-1)).toEqual({ name: "ssh", args: ["-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "work", "open ~/Movies/create-video/demo-pr-review.html"] });
+    expect(remote.commands.some(call => call.name === "open")).toBe(false);
+    // A re-narrated timeline would label moments with the wrong beats: refused before any copy or launch.
+    await writeFile(join(dir, "timeline.json"), "{}");
+    const stale = await watch({}, {});
+    expect(stale.result.stdout).toContain("EXPORT_UNVERIFIED"); expect(stale.commands).toEqual([]);
+    expect(parseArgs(["watch", "--player", "quicktime"]).flags.player).toBe("quicktime");
+    expect(() => parseArgs(["watch", "--player", "vlc"])).toThrow("page|quicktime");
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 

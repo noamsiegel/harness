@@ -411,7 +411,7 @@ const commands: Record<string, { min: number; max: number; flags: string[] }> = 
   script: { min: 0, max: 0, flags: [] },
   capture: { min: 0, max: 0, flags: ["only"] },
   storyboard: { min: 0, max: 0, flags: ["at"] }, export: { min: 0, max: 0, flags: ["profile"] },
-  watch: { min: 0, max: 0, flags: ["profile"] },
+  watch: { min: 0, max: 0, flags: ["profile", "player"] },
   cleanup: { min: 0, max: 0, flags: ["dry-run"] },
   kit: { min: 0, max: 1, flags: [] },
   feedback: { min: 0, max: 1, flags: ["kind", "list", "all", "since", "resolve", "note"] },
@@ -445,6 +445,7 @@ export function parseArgs(args: string[]) {
     if (flags.title && !text(flags.title)) throw new VideoError("INVALID_TITLE", "--title must be nonempty and single-line");
     if (flags.at && !["settle", "start"].includes(flags.at)) throw new VideoError("INVALID_TIMES", "--at must be settle|start");
     if (command === "export" || command === "watch") exportProfile(flags.profile);
+    if (flags.player && !["page", "quicktime"].includes(flags.player)) throw new VideoError("INVALID_PLAYER", "--player must be page|quicktime");
   }
   return { command, args: words, flags };
 }

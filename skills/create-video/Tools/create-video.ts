@@ -13,6 +13,7 @@ import { auditProject, lintProject, narrationAuditMessage, rushedTails } from ".
 import { compose, validateScript } from "./compose.ts";
 import { feedback, captureFailure } from "./feedback.ts";
 import { scanExport, scanLimits } from "./content-scan.ts";
+import { reviewPage } from "./review-page.ts";
 import { commonInitialismReadiness, pronounceCommand, projectPronunciations, projectPronunciationRules, pronunciationSignature } from "./pronounce.ts";
 import { localRemovals } from "./cleanup.ts";
 import { longSentences } from "./video-logic.ts";
@@ -462,8 +463,22 @@ async function watchExport(root: string, m: Manifest, flags: Record<string, stri
   // Only an export whose frames matched HyperFrames' snapshot and whose content scan passed reaches the reviewer.
   const provenancePath = join(root, "dist", `${m.id}-${profile.name}-provenance.json`), provenance = existsSync(provenancePath) ? object(await json(provenancePath)) : {};
   if (object(provenance.frame_check ?? {}).passed !== true || object(provenance.content_scan ?? {}).passed !== true || provenance.artifact_sha256 !== await digest(file)) throw new VideoError("EXPORT_UNVERIFIED", `${relative(root, file)} has no passing frame check and content scan for these bytes`, 1, { next: `${TOOL} export --profile ${profile.name}` });
-  // ponytail: QuickTime is the macOS handoff player; add another platform only when it has a caller.
-  if (process.platform !== "darwin") throw new VideoError("UNSUPPORTED_PLATFORM", `open ${file} in a video player`, 1);
+  const quickTime = flags.player === "quicktime";
+  let page = "";
+  if (!quickTime) {
+    // The page labels moments with beats and sentences; they must be the ones this export was cut from.
+    if (provenance.timeline_sha256 !== await digest(join(root, "timeline.json"))) throw new VideoError("EXPORT_UNVERIFIED", `timeline.json changed since ${relative(root, file)} was exported; the review page would mislabel moments`, 1, { next: `${TOOL} export --profile ${profile.name}` });
+    const timeline = await json(join(root, "timeline.json")) as Timeline;
+    page = join(root, "dist", `${m.id}-${profile.name}-review.html`);
+    await writeFile(page, reviewPage({
+      title: m.title, video: basename(file), sha256: String(provenance.artifact_sha256), vtt: await readFile(join(root, "dist", `${m.id}-${profile.name}.vtt`), "utf8"),
+      total: timeline.total_seconds, chapters: timeline.chapters,
+      beats: timeline.beats.map(b => ({ id: b.id, chapter: b.chapter, start: b.start, end: b.start + b.duration, storyboard: m.beats.find(beat => beat.id === b.id)?.storyboard ?? "", sentences: b.sentences })),
+    }));
+  }
+  const player = quickTime ? "QuickTime Player" : "review page (default browser)", review = "human audiovisual approval pending until the reviewer reports a verdict";
+  // ponytail: macOS `open` is the handoff; add another platform only when it has a caller.
+  if (process.platform !== "darwin") throw new VideoError("UNSUPPORTED_PLATFORM", `open ${page || file} yourself`, 1);
   const hosts = (await skillConfig()).watchHosts ?? [];
   const details: Record<string, string | number> = {};
   if (hosts.length) {
@@ -472,21 +487,30 @@ async function watchExport(root: string, m: Manifest, flags: Record<string, stri
     const selected = chooseWatchHost(localIdle, readings);
     if (selected.host) {
       // Manifest IDs contain only safe filename characters; keep ~ unquoted for remote home expansion.
-      const remotePath = `~/Movies/create-video/${basename(file)}`;
+      const remotePath = `~/Movies/create-video/${basename(page || file)}`;
       await capture(["ssh", ...watchSshOptions, selected.host, "mkdir -p ~/Movies/create-video"], root);
-      await capture(["rsync", "-e", `ssh ${watchSshOptions.join(" ")}`, file, `${selected.host}:${remotePath}`], root);
-      const close = quickTimeCloseScript(`/Movies/create-video/${basename(file)}`).map(arg => `'${arg}'`).join(" ");
-      await capture(["ssh", ...watchSshOptions, selected.host, `${close} && open -a 'QuickTime Player' ${remotePath}`], root);
-      scalar("watch", "opened", { player: "QuickTime Player", host: selected.host, remote_path: remotePath, artifact: relative(root, file), review: "human audiovisual approval pending until the reviewer reports a verdict" });
+      if (page) {
+        // The page plays the MP4 beside it by relative name.
+        await capture(["rsync", "-e", `ssh ${watchSshOptions.join(" ")}`, file, page, `${selected.host}:~/Movies/create-video/`], root);
+        await capture(["ssh", ...watchSshOptions, selected.host, `open ${remotePath}`], root);
+      } else {
+        await capture(["rsync", "-e", `ssh ${watchSshOptions.join(" ")}`, file, `${selected.host}:${remotePath}`], root);
+        const close = quickTimeCloseScript(`/Movies/create-video/${basename(file)}`).map(arg => `'${arg}'`).join(" ");
+        await capture(["ssh", ...watchSshOptions, selected.host, `${close} && open -a 'QuickTime Player' ${remotePath}`], root);
+      }
+      scalar("watch", "opened", { player, host: selected.host, remote_path: remotePath, artifact: relative(root, file), review });
       return;
     }
     details.host = "local";
     details.reason = selected.reason;
     details.idle = [{ host: "local", idle: localIdle }, ...readings].map(({ host, idle }) => `${host}: ${idle === null ? "unreachable" : `${idle}s`}`).join("; ");
   }
-  await capture(quickTimeCloseScript(file), root);
-  await capture(["open", "-a", "QuickTime Player", file], root);
-  scalar("watch", "opened", { player: "QuickTime Player", artifact: relative(root, file), ...details, review: "human audiovisual approval pending until the reviewer reports a verdict" });
+  if (page) await capture(["open", page], root);
+  else {
+    await capture(quickTimeCloseScript(file), root);
+    await capture(["open", "-a", "QuickTime Player", file], root);
+  }
+  scalar("watch", "opened", { player, artifact: relative(root, file), ...(page ? { page } : {}), ...details, review });
 }
 async function cleanup(root: string, m: Manifest, flags: Record<string, string>) {
   const shared = await lstat(join(root, ".cache/share.json")).then(() => true, (error: unknown) => {
@@ -626,8 +650,8 @@ function help(command: string) {
     return;
   }
   scalar("usage", `${TOOL} [--project DIR] ${command === "home" ? "<verb>" : command}`, {
-    verbs: `new <slug> [--dir PROJECT_DIR] [--voice ${Object.keys(voices).join("|")}] [--title TEXT] [--example]; check; kit [refresh]; script; capture [--only id,id]; lint; audit; narrate; compose; storyboard [--at settle|start]; export [--profile drive|pr|master]; watch [--profile drive|pr|master]; cleanup [--dry-run]`,
-    defaults: "new_dir=~/Videos/explainers/<slug>; voice=trevor; project=cwd; storyboard=settle; export=master; watch=QuickTime Player on macOS",
+    verbs: `new <slug> [--dir PROJECT_DIR] [--voice ${Object.keys(voices).join("|")}] [--title TEXT] [--example]; check; kit [refresh]; script; capture [--only id,id]; lint; audit; narrate; compose; storyboard [--at settle|start]; export [--profile drive|pr|master]; watch [--profile drive|pr|master] [--player page|quicktime]; cleanup [--dry-run]`,
+    defaults: "new_dir=~/Videos/explainers/<slug>; voice=trevor; project=cwd; storyboard=settle; export=master; watch=review page (dist/<id>-<profile>-review.html) in the default browser on macOS",
     setup: "new copies the pinned project without installing; run bun install --frozen-lockfile && ./node_modules/.bin/hyperframes browser ensure in the project; check prints the explicit shared Phonon setup command",
     environment: "CREATE_VIDEO_HOME overrides the default project parent; XDG_DATA_HOME selects the shared Phonon data root; telemetry disabled on every HyperFrames subprocess",
     feedback: 'feedback "<problem> -> <fix>" [--kind friction|missing|bug|none]; feedback --list [--all] [--since 7d]; feedback --resolve ID --note TEXT',
