@@ -15,7 +15,7 @@ triggers:
         category: responsiveness
         state: firing
 skills:
-  - name: diagnose-bug
+  - name: fix-bug
   - name: ship-change
 escalation:
   - Obtain approval for termination, deletion, installs, service or VM changes, restarts, reboot and privileges.
@@ -48,7 +48,7 @@ Only hosts, workloads and read-only diagnostics authorized in local configuratio
 
 1. Read the latest sampler snapshot and its timestamp. If none exists, first identify a bounded, non-invasive OS probe and obtain any required approval before installing collection. Missing or stale evidence is unknown, not a healthy host.
 2. Compare like workload windows: probe latency distribution, CPU pressure, memory/swap pressure, disk latency and capacity, and process lifetime/ownership. Record sampling interval, count and workload context. Do not run a full stress test to reproduce reported slowness.
-3. Trace the dominant contention to its producer using `diagnose-bug`. Read the parent process, command identity and current ownership before attributing a leak. A process with a missing parent or high CPU is not automatically disposable.
+3. Trace the dominant contention to its producer using `fix-bug`. Read the parent process, command identity and current ownership before attributing a leak. A process with a missing parent or high CPU is not automatically disposable.
 4. Select one root fix in the authorized producer. Prepare the exact action, affected process or setting, current value, rollback operation and acceptance check. Use `ship-change` for repository fixes. Do not kill, delete, restart or reconfigure until approved.
 5. After an authorized change, run a small comparable probe and the affected workload's focused check. Persist measured before/after windows and confounders. Report whether the result is improved, regressed or unattributable.
 

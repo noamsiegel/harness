@@ -9,7 +9,7 @@ triggers:
   schedules: []
   events: []
 skills:
-  - name: diagnose-bug
+  - name: fix-bug
   - name: ship-change
 escalation:
   - Request approval before production changes, publication requiring approval, new cost or destructive actions.

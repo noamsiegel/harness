@@ -6,25 +6,24 @@
   },
   "plugins": [
     {
-      "name": "bug-to-root-fix",
+      "name": "fix-bug",
       "source": "./",
       "strict": false,
-      "description": "Take a bug or incident from reproduction through root fix, prevention and measured production verification.",
+      "description": "Fix bugs, incidents, regressions and slowness with evidence-backed diagnosis, prevention and measured verification.",
       "skills": [
-        "./skills/bug-to-root-fix",
-        "./skills/diagnose-bug",
-        "./skills/pr-feedback-to-merge",
+        "./skills/fix-bug",
+        "./skills/address-pr-feedback",
         "./skills/ship-change"
       ]
     },
     {
-      "name": "pr-feedback-to-merge",
+      "name": "address-pr-feedback",
       "source": "./",
       "strict": false,
-      "description": "Take authored PR feedback through comment inventory, technical fixes, in-thread replies, re-review and exact-head merge.",
+      "description": "Address authored PR feedback through inventory, technical fixes, replies, re-review and exact-head merge.",
       "skills": [
-        "./skills/pr-feedback-to-merge",
-        "./skills/diagnose-bug",
+        "./skills/address-pr-feedback",
+        "./skills/fix-bug",
         "./skills/ship-change"
       ]
     },
@@ -32,7 +31,7 @@
       "name": "harness",
       "source": "./",
       "strict": false,
-      "description": "All skills, plus always-apply engineering rules in OMP.",
+      "description": "Install all verb-first skills, their dependencies, required-read hooks and always-apply engineering rules in OMP.",
       "skills": [
         "./skills"
       ]
@@ -104,23 +103,14 @@
       ]
     },
     {
-      "name": "diagnose-bug",
+      "name": "build-feature",
       "source": "./",
       "strict": false,
-      "description": "Find and fix the root of a bug, incident, regression or data problem, with prevention and a measured check.",
+      "description": "Build a feature from a new request through alignment, implementation, verification and a shepherded merged PR.",
       "skills": [
-        "./skills/diagnose-bug"
-      ]
-    },
-    {
-      "name": "idea-to-merge",
-      "source": "./",
-      "strict": false,
-      "description": "Take a build request through alignment, implementation, verification and a shepherded merged PR with gated local run state.",
-      "skills": [
-        "./skills/idea-to-merge",
-        "./skills/pr-feedback-to-merge",
-        "./skills/diagnose-bug",
+        "./skills/build-feature",
+        "./skills/address-pr-feedback",
+        "./skills/fix-bug",
         "./skills/ship-change"
       ]
     },
@@ -143,12 +133,12 @@
       ]
     },
     {
-      "name": "plain-writing",
+      "name": "write-plainly",
       "source": "./",
       "strict": false,
-      "description": "Write or edit brief, plain prose without filler or AI writing tells.",
+      "description": "Write or edit plain prose with the outcome first and without filler.",
       "skills": [
-        "./skills/plain-writing"
+        "./skills/write-plainly"
       ]
     },
     {
@@ -170,12 +160,12 @@
       ]
     },
     {
-      "name": "session-closeout",
+      "name": "close-session",
       "source": "./",
       "strict": false,
-      "description": "Check whether a coding session is safe to end: uncommitted work, worktrees, jobs, follow-ups.",
+      "description": "Close a coding session after checking unfinished work, publication, worktrees, jobs, follow-through and verification.",
       "skills": [
-        "./skills/session-closeout"
+        "./skills/close-session"
       ]
     },
     {
@@ -188,12 +178,15 @@
       ]
     },
     {
-      "name": "triage-production-issues",
+      "name": "fix-issues",
       "source": "./",
       "strict": false,
-      "description": "Triage production issues from Sentry, Logfire or Cloudflare Workers Observability to root-cause fixes.",
+      "description": "Fix or triage Sentry, Logfire and Cloudflare production issues, with selected Sentry fixes tracked through draft PR and monitoring.",
       "skills": [
-        "./skills/triage-production-issues"
+        "./skills/fix-issues",
+        "./skills/fix-bug",
+        "./skills/address-pr-feedback",
+        "./skills/ship-change"
       ]
     }
   ]

@@ -33,7 +33,7 @@ const mutants = [
   { name: "explicit relative path", before: "path = resolve(values.state)", after: 'path = resolve("wrong", values.state)', test: "relative explicit state" },
   { name: "ambiguous selection", before: 'files.length === 1, `Multiple lifecycle runs', after: 'true, `Multiple lifecycle runs', test: "Git discovery supports multiple runs" },
   { name: "worktree isolation", before: '"--absolute-git-dir"],', after: '"--git-common-dir"],', test: "linked worktrees keep separate" },
-  { name: "lifecycle identity", before: 'raw.lifecycle === definition.name || raw.lifecycle === undefined && definition.name === "idea-to-merge"', after: "true", test: "state identity prevents" },
+  { name: "lifecycle identity", before: 'raw.lifecycle === definition.name || raw.lifecycle === undefined && definition.name === "build-feature"', after: "true", test: "state identity prevents" },
 ];
 
 // Mutate each required key independently, without changing accepted keys or the
@@ -51,8 +51,8 @@ for (const mutant of mutants) test(`mutation: ${mutant.name}`, async () => {
   const root = await mkdtemp(join(tmpdir(), "lifecycle-mutant-"));
   try {
     await mkdir(join(root, "shared"), { recursive: true });
-    await mkdir(join(root, "skills/idea-to-merge"), { recursive: true });
-    await copyFile(join(import.meta.dir, "../skills/idea-to-merge/lifecycle.json"), join(root, "skills/idea-to-merge/lifecycle.json"));
+    await mkdir(join(root, "skills/build-feature"), { recursive: true });
+    await copyFile(join(import.meta.dir, "../skills/build-feature/lifecycle.json"), join(root, "skills/build-feature/lifecycle.json"));
     await copyFile(join(import.meta.dir, "lifecycle.test.ts"), join(root, "shared/lifecycle.test.ts"));
     const source = await readFile(join(import.meta.dir, "lifecycle.ts"), "utf8");
     if (!source.includes(mutant.before)) throw new Error(`Mutation location changed: ${mutant.name}`);

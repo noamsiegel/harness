@@ -44,7 +44,7 @@ bun scripts/check-rules.ts
 bun scripts/check-copies.ts
 bun test ./scripts
 bun test hooks/read-gate
-bun test shared skills/idea-to-merge/Tools skills/bug-to-root-fix/Tools skills/pr-feedback-to-merge/Tools
+bun test shared skills/build-feature/Tools skills/fix-bug/Tools skills/address-pr-feedback/Tools
 cd skills/create-video/Tools && bun test
 ```
 

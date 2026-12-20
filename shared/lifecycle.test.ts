@@ -23,7 +23,7 @@ async function fixture(run: (context: Context) => Promise<void>) {
   const installation = await mkdtemp(join(tmpdir(), "lifecycle-install-")), tools = join(installation, "Tools"), cli = join(tools, "lifecycle.ts");
   await mkdir(tools, { recursive: true });
   await copyFile(join(import.meta.dir, "lifecycle.ts"), cli);
-  await copyFile(join(import.meta.dir, "../skills/idea-to-merge/lifecycle.json"), join(installation, "lifecycle.json"));
+  await copyFile(join(import.meta.dir, "../skills/build-feature/lifecycle.json"), join(installation, "lifecycle.json"));
   const invoke = async (args: string[], cwd = root) => {
     const child = Bun.spawn([process.execPath, cli, ...args], { cwd, env: { ...process.env, GIT_DIR: undefined, GIT_WORK_TREE: undefined, GIT_INDEX_FILE: undefined }, stdout: "pipe", stderr: "pipe" });
     const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
@@ -67,7 +67,7 @@ test("start and status expose the intake and missing next evidence", async () =>
     const start = await invoke(["start", "--title", "Example build", "--state", state]);
     const status = await invoke(["status", "--state", state]), check = await invoke(["check", "--state", state]);
     const value = json(start), stored = JSON.parse(await readFile(state, "utf8"));
-    expect({ startCode: start.code, id: /^[a-f0-9-]{36}$/.test(value.run), statusCode: status.code, same: status.stdout === start.stdout && check.stdout === status.stdout, checkCode: check.code, stderr: start.stderr + status.stderr + check.stderr, report: { ...value, run: "generated" }, stored: { ...stored, id: "generated" }, mode: (await stat(state)).mode & 0o777 }).toEqual({ startCode: 0, id: true, statusCode: 0, same: true, checkCode: 1, stderr: "", report: { run: "generated", title: "Example build", state, stage: "intake", completed: ["intake"], next: "grill", missing: ["grill.open_questions"], complete: false }, stored: { version: 1, lifecycle: "idea-to-merge", id: "generated", title: "Example build", stages: [{ stage: "intake", evidence: { title: "Example build" } }] }, mode: 0o600 });
+    expect({ startCode: start.code, id: /^[a-f0-9-]{36}$/.test(value.run), statusCode: status.code, same: status.stdout === start.stdout && check.stdout === status.stdout, checkCode: check.code, stderr: start.stderr + status.stderr + check.stderr, report: { ...value, run: "generated" }, stored: { ...stored, id: "generated" }, mode: (await stat(state)).mode & 0o777 }).toEqual({ startCode: 0, id: true, statusCode: 0, same: true, checkCode: 1, stderr: "", report: { run: "generated", title: "Example build", state, stage: "intake", completed: ["intake"], next: "grill", missing: ["grill.open_questions"], complete: false }, stored: { version: 1, lifecycle: "build-feature", id: "generated", title: "Example build", stages: [{ stage: "intake", evidence: { title: "Example build" } }] }, mode: 0o600 });
   });
 });
 

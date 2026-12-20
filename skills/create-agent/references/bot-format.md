@@ -49,7 +49,7 @@ triggers:
         queue: production
         status: open
 skills:
-  - name: triage-production-issues
+  - name: fix-issues
 escalation:
   - Obtain approval before production writes or contacting another person.
 feedback_loop:

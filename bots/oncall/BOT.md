@@ -19,8 +19,8 @@ triggers:
         queue: production
         status: open
 skills:
-  - name: triage-production-issues
-  - name: diagnose-bug
+  - name: fix-issues
+  - name: fix-bug
 escalation:
   - Obtain approval for tracker writes, messages, assignments, production commands, deploys and cost.
   - Request approval for severe-incident escalation to the configured responder.
@@ -51,9 +51,9 @@ Only the locally configured service, environment, observability sources, tracker
 ## Routine
 
 1. Read local duty status, approved scope and current responder from trusted runner configuration. Outside the duty window, do not assume the responder's role; report the coverage gap locally. No missing configuration may expand scope.
-2. Use `triage-production-issues` to read a bounded queue of at most 25 candidates and hydrate the highest-impact three, or the user's explicit bounded selection. Keep pagination coverage, measurement window, last occurrence and deployed revision with each finding. Group shared causes without merging source records.
+2. Use `fix-issues` to read a bounded queue of at most 25 candidates and hydrate the highest-impact three, or the user's explicit bounded selection. Keep pagination coverage, measurement window, last occurrence and deployed revision with each finding. Group shared causes without merging source records.
 3. Read the tracker through its available documented interface. Match existing work using source issue identity, not similar titles alone. Prepare a draft record with source link, observed impact, root hypothesis and confidence, owner recommendation, exact next action, acceptance check and rollback. No tracker-specific adapter is bundled or assumed.
-4. Use `diagnose-bug` for a selected code path: broken invariant, why now, affected class, deliberate design and missing prevention, each with producer evidence. Missing access means needs-more-data, not no incident.
+4. Use `fix-bug` for a selected code path: broken invariant, why now, affected class, deliberate design and missing prevention, each with producer evidence. Missing access means needs-more-data, not no incident.
 5. Prepare the exact proposed tracker update, issue disposition or responder message, including destination. Wait for explicit approval before any external action. Production commands and deployment are separate gates, even after approval of a tracker update.
 6. Record read-only findings locally. When an approved action occurs, read back its producer record and retain its ID. At duty handoff, prepare active incidents, evidence, current owners, pending approvals and next checks. Do not send the handoff without approval.
 

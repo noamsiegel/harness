@@ -9,10 +9,10 @@ For Claude Code, Codex, Gemini CLI, OMP and other Agent Skills-compatible harnes
 With Node.js and npx installed:
 
 ```sh
-npx skills add noamsiegel/skills --skill plain-writing
+npx skills add noamsiegel/skills --skill write-plainly
 ```
 
-Then ask your agent: "Use plain-writing to shorten this README." Replace `plain-writing` with any skill below, or use [your harness's installer](#install-per-harness).
+Then ask your agent: "Use write-plainly to shorten this README." Replace `write-plainly` with any skill below, or use [your harness's installer](#install-per-harness).
 
 ## Skills
 
@@ -20,7 +20,7 @@ Each linked `SKILL.md` owns its instructions, requirements and credits.
 
 | Skill | Purpose |
 | --- | --- |
-| [bug-to-root-fix](skills/bug-to-root-fix/SKILL.md) | Take an incident from reproduction to a verified root fix in production. |
+| [fix-bug](skills/fix-bug/SKILL.md) | Diagnose failures and deliver root fixes with prevention and measured verification. |
 | [create-agent](skills/create-agent/SKILL.md) | Define portable bots and project agents. |
 | [create-artifact](skills/create-artifact/SKILL.md) | Build review forms and sandboxed HTML/JS pages. |
 | [create-cli](skills/create-cli/SKILL.md) | Build TypeScript CLIs with Bun and script-friendly output. |
@@ -28,17 +28,16 @@ Each linked `SKILL.md` owns its instructions, requirements and credits.
 | [create-skill](skills/create-skill/SKILL.md) | Create and validate self-contained Agent Skills. |
 | [create-video](skills/create-video/SKILL.md) | Create narrated explainers with HyperFrames and Phonon. |
 | [delegate-task](skills/delegate-task/SKILL.md) | Write bounded task briefs with acceptance checks. |
-| [diagnose-bug](skills/diagnose-bug/SKILL.md) | Fix root causes with prevention and measured checks. |
-| [idea-to-merge](skills/idea-to-merge/SKILL.md) | Take a build request through an approved spec to a merged PR. |
+| [build-feature](skills/build-feature/SKILL.md) | Take a build request through an approved spec to a merged PR. |
 | [improve-codebase-architecture](skills/improve-codebase-architecture/SKILL.md) | Review module boundaries, locality and testability. |
 | [improve-codebase-documentation](skills/improve-codebase-documentation/SKILL.md) | Audit and rewrite documentation against live source. |
-| [plain-writing](skills/plain-writing/SKILL.md) | Cut filler without changing meaning. |
-| [pr-feedback-to-merge](skills/pr-feedback-to-merge/SKILL.md) | Resolve review feedback on your PR and take it to merge. |
+| [write-plainly](skills/write-plainly/SKILL.md) | Cut filler without changing meaning. |
+| [address-pr-feedback](skills/address-pr-feedback/SKILL.md) | Resolve review feedback on your PR and take it to merge. |
 | [publish](skills/publish/SKILL.md) | Publish to Google Drive or Cloudflare with approval gates. |
 | [reduce-context](skills/reduce-context/SKILL.md) | Reduce the code and prompt context agents read. |
-| [session-closeout](skills/session-closeout/SKILL.md) | Check unfinished work before ending a coding session. |
+| [close-session](skills/close-session/SKILL.md) | Check unfinished work before ending a coding session. |
 | [ship-change](skills/ship-change/SKILL.md) | Ship a scoped change with checks and trunk verification. |
-| [triage-production-issues](skills/triage-production-issues/SKILL.md) | Triage Sentry, Logfire and Cloudflare production issues. |
+| [fix-issues](skills/fix-issues/SKILL.md) | Triage or fix Sentry, Logfire and Cloudflare production issues. |
 
 Tool setup: [artifacts](skills/create-artifact/Tools/README.md), [presentations](skills/create-presentation/Tools/README.md), [video](skills/create-video/Tools/README.md), [publishing](skills/publish/Tools/README.md).
 
@@ -54,7 +53,7 @@ No runner service is included. Follow [create-agent's wiring contract](skills/cr
 
 ## Lifecycles
 
-Lifecycle skills take one piece of work from start to merged and verified, recording each stage in a local checker (Bun and Git): [idea-to-merge](skills/idea-to-merge/SKILL.md) for new builds, [bug-to-root-fix](skills/bug-to-root-fix/SKILL.md) for incidents, [pr-feedback-to-merge](skills/pr-feedback-to-merge/SKILL.md) for review feedback. State records progress, not permission; repository review and deployment gates still apply.
+Lifecycle skills take one piece of work from start to merged and verified, recording each stage in a local checker (Bun and Git): [build-feature](skills/build-feature/SKILL.md) for new builds, [fix-bug](skills/fix-bug/SKILL.md) for incidents, [address-pr-feedback](skills/address-pr-feedback/SKILL.md) for review feedback. State records progress, not permission; repository review and deployment gates still apply.
 
 ## Install per harness
 
@@ -68,7 +67,7 @@ Run inside Claude Code:
 
 ```text
 /plugin marketplace add noamsiegel/skills
-/plugin install plain-writing@noamsiegel-skills
+/plugin install write-plainly@noamsiegel-skills
 ```
 
 </details>
@@ -77,7 +76,7 @@ Run inside Claude Code:
 
 ```sh
 codex plugin marketplace add noamsiegel/skills
-codex plugin add plain-writing@noamsiegel-skills
+codex plugin add write-plainly@noamsiegel-skills
 ```
 
 Start a new session after installing. For manual installs, Codex reads `$HOME/.agents/skills`.
@@ -128,7 +127,7 @@ From your target project, clone the library and link one skill. OMP and Codex re
 ```sh
 git clone https://github.com/noamsiegel/skills.git skills-library
 mkdir -p .agents/skills
-ln -s "$PWD/skills-library/skills/plain-writing" .agents/skills/plain-writing
+ln -s "$PWD/skills-library/skills/write-plainly" .agents/skills/write-plainly
 ```
 
 For Claude Code, use `$HOME/.claude/skills` instead. For another harness, use its documented skill directory. Keep the checkout available, and do not replace an existing destination.

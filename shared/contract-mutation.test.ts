@@ -3,11 +3,11 @@ import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promi
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-for (const name of ["bug-to-root-fix", "pr-feedback-to-merge"]) {
+for (const name of ["fix-bug", "address-pr-feedback"]) {
   for (const [gate, before, after] of [
     ["ordered stages", "current.next === target", "true"],
     ["required evidence", "absent.length === 0, `Missing or invalid evidence:", "true, `Missing or invalid evidence:"],
-    ...(name === "bug-to-root-fix" ? [["production verification", "const next = condition &&", 'const next = last === "merged" ? null : condition &&']] : []),
+    ...(name === "fix-bug" ? [["production verification", "const next = condition &&", 'const next = last === "merged" ? null : condition &&']] : []),
   ]) test(`${name} mutation: ${gate}`, async () => {
     const root = await mkdtemp(join(tmpdir(), "lifecycle-contract-mutant-")), skill = join(import.meta.dir, "../skills", name);
     try {

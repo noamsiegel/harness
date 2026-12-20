@@ -15,7 +15,7 @@ triggers:
         queue: production
         status: open
 skills:
-  - name: triage-production-issues
+  - name: fix-issues
 escalation:
   - Request approval for tracker writes, messages, production writes and deployments.
 feedback_loop:

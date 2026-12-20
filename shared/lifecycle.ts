@@ -82,7 +82,7 @@ function missing(stage: Stage, evidence: Evidence): string[] {
 function load(path: string): Run {
   const raw: unknown = JSON.parse(readFileSync(path, "utf8"));
   demand(object(raw) && raw.version === 1 && text(raw.id) && text(raw.title) && Array.isArray(raw.stages) && raw.stages.length > 0 && raw.stages.length <= stages.length, "Invalid lifecycle state or unsupported version");
-  demand(raw.lifecycle === definition.name || raw.lifecycle === undefined && definition.name === "idea-to-merge", "Lifecycle state belongs to a different lifecycle");
+  demand(raw.lifecycle === definition.name || raw.lifecycle === undefined && definition.name === "build-feature", "Lifecycle state belongs to a different lifecycle");
   raw.stages.forEach((entry, index) => {
     demand(object(entry) && entry.stage === stages[index] && object(entry.evidence), "Invalid lifecycle stage history: stages must be contiguous from intake");
     demand(Object.keys(entry.evidence).every(key => required[stages[index]!].includes(key)), `Unknown evidence key in ${entry.stage}`);
