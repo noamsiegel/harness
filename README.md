@@ -1,6 +1,6 @@
-# Skills
+# Harness
 
-Reusable agent skills by Noam Siegel for creative work and software engineering.
+Reusable skills, rules, bots, lifecycles and read gates for agent harnesses.
 
 For Claude Code, Codex, Gemini CLI, OMP and other Agent Skills-compatible harnesses. Install only the skills you need.
 
@@ -9,7 +9,7 @@ For Claude Code, Codex, Gemini CLI, OMP and other Agent Skills-compatible harnes
 With Node.js and npx installed:
 
 ```sh
-npx skills add noamsiegel/skills --skill write-plainly
+npx skills add noamsiegel/harness --skill write-plainly
 ```
 
 Then ask your agent: "Use write-plainly to shorten this README." Replace `write-plainly` with any skill below, or use [your harness's installer](#install-per-harness).
@@ -66,8 +66,8 @@ The plugin bundles required-read enforcement for OMP, Claude Code and Codex; Ski
 Run inside Claude Code:
 
 ```text
-/plugin marketplace add noamsiegel/skills
-/plugin install write-plainly@noamsiegel-skills
+/plugin marketplace add noamsiegel/harness
+/plugin install write-plainly@harness
 ```
 
 </details>
@@ -75,8 +75,8 @@ Run inside Claude Code:
 <details><summary>Codex</summary>
 
 ```sh
-codex plugin marketplace add noamsiegel/skills
-codex plugin add write-plainly@noamsiegel-skills
+codex plugin marketplace add noamsiegel/harness
+codex plugin add write-plainly@harness
 ```
 
 Start a new session after installing. For manual installs, Codex reads `$HOME/.agents/skills`.
@@ -88,11 +88,11 @@ Start a new session after installing. For manual installs, Codex reads `$HOME/.a
 Install every skill and the always-apply [engineering rules](rules/AGENTS.md) from the same catalog:
 
 ```sh
-omp plugin marketplace add noamsiegel/skills
-omp plugin install harness@noamsiegel-skills
+omp plugin marketplace add noamsiegel/harness
+omp plugin install harness@harness
 ```
 
-Start a new session after installing; `/reload keep` does not activate new extension modules. Per-skill entries remain available; OMP also loads the rules from those root-source plugins. Claude Code and Codex can use `harness@noamsiegel-skills` for all skills, but need their rules [installed separately](rules/README.md).
+Start a new session after installing; `/reload keep` does not activate new extension modules. Per-skill entries remain available; OMP also loads the rules from those root-source plugins. Claude Code and Codex can use `harness@harness` for all skills, but need their rules [installed separately](rules/README.md).
 
 </details>
 
@@ -101,7 +101,7 @@ Start a new session after installing; `/reload keep` does not activate new exten
 Install skills into the [shared global skill home](https://orca.dev/docs/cli/skills):
 
 ```sh
-npx skills add noamsiegel/skills --global
+npx skills add noamsiegel/harness --global
 ```
 
 Choose all skills and the Universal target (`~/.agents/skills`). Orca scans that directory and the Claude Code, Codex and OMP skill homes. This installs skills, not rules or running bots.
@@ -113,7 +113,7 @@ To [import a bot](https://orca.dev/docs/bots/import), clone this repository, ope
 <details><summary>Gemini CLI</summary>
 
 ```sh
-gemini extensions install https://github.com/noamsiegel/skills
+gemini extensions install https://github.com/noamsiegel/harness
 ```
 
 The extension exposes every skill in `skills/`.
@@ -125,9 +125,9 @@ The extension exposes every skill in `skills/`.
 From your target project, clone the library and link one skill. OMP and Codex read project-local `.agents/skills`:
 
 ```sh
-git clone https://github.com/noamsiegel/skills.git skills-library
+git clone https://github.com/noamsiegel/harness.git harness-library
 mkdir -p .agents/skills
-ln -s "$PWD/skills-library/skills/write-plainly" .agents/skills/write-plainly
+ln -s "$PWD/harness-library/skills/write-plainly" .agents/skills/write-plainly
 ```
 
 For Claude Code, use `$HOME/.claude/skills` instead. For another harness, use its documented skill directory. Keep the checkout available, and do not replace an existing destination.

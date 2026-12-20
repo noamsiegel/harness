@@ -1,5 +1,5 @@
 {
-  "name": "noamsiegel-skills",
+  "name": "harness",
   "version": "0.1.0",
-  "description": "Reusable agent skills for local creative and engineering workflows."
+  "description": "Skills, rules, bots, lifecycles and read gates for agent harnesses."
 }

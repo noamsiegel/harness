@@ -207,6 +207,7 @@ export async function checkRepo(root: string, write = false): Promise<{ failures
   const marketFile = ".claude-plugin/marketplace.json";
   try {
     const market = JSON.parse(await readFile(join(root, marketFile), "utf8"));
+    if (market.name !== "harness") fail(marketFile, 1, "marketplace name must be harness");
     if (!Array.isArray(market.plugins)) throw new Error("plugins must be an array");
     const seen = new Set<string>();
     let changed = false;
@@ -255,7 +256,6 @@ export async function checkRepo(root: string, write = false): Promise<{ failures
       const markers = file.startsWith("hooks/") ? privateMarkers : [...privateMarkers, ...protocolMarkers];
       for (const [index, line] of text.split(/\r?\n/).entries()) {
         const ownerLine = (file === "LICENSE" || /^skills\/[^/]+\/LICENSE$/.test(file)) && /^Copyright \(c\) \d{4} /.test(line)
-          || file === "README.md" && /^Reusable agent skills by /.test(line)
           || file === marketFile && /^    "name": "/.test(line);
         const checked = ownerLine ? line.replace(author, "the author") : line;
         for (const marker of markers) if (marker.test(checked)) fail(file, index + 1, `private marker ${marker.source}`);

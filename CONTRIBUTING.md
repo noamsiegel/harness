@@ -1,4 +1,4 @@
-# Contributing
+# Contributing to Harness
 
 Follow the [progressive-disclosure contract](skills/create-skill/references/disclosure.md): one owner per fact, pointers elsewhere and safety before action.
 

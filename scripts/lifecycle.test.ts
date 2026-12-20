@@ -13,7 +13,7 @@ async function fixture(run: (root: string) => Promise<void>) {
     await mkdir(join(root, ".claude-plugin"));
     await writeFile(join(root, "skills/demo/SKILL.md"), '---\nname: demo\ndescription: Check an invented lifecycle.\nlicense: MIT\n---\n');
     await writeFile(join(root, "skills/demo/LICENSE"), "MIT");
-    await writeFile(join(root, ".claude-plugin/marketplace.json"), JSON.stringify({ plugins: [{ name: "harness", source: "./", strict: false, skills: ["./skills"] }, { name: "demo", source: "./", strict: false, skills: ["./skills/demo"] }] }));
+    await writeFile(join(root, ".claude-plugin/marketplace.json"), JSON.stringify({ name: "harness", plugins: [{ name: "harness", source: "./", strict: false, skills: ["./skills"] }, { name: "demo", source: "./", strict: false, skills: ["./skills/demo"] }] }));
     await mkdir(join(root, "rules"));
     await writeFile(join(root, "rules/AGENTS.md"), "# Engineering rules\n\nKeep evidence.\n");
     await syncRules(root, true);

@@ -16,7 +16,7 @@ async function fixture(run: (root: string) => Promise<void>) {
     await mkdir(join(root, ".claude-plugin"));
     await writeFile(join(root, "skills/demo/SKILL.md"), skill());
     await writeFile(join(root, "skills/demo/LICENSE"), license);
-    await writeFile(join(root, ".claude-plugin/marketplace.json"), JSON.stringify({ plugins: [bundle, { name: "demo", source: "./", strict: false, skills: ["./skills/demo"] }] }));
+    await writeFile(join(root, ".claude-plugin/marketplace.json"), JSON.stringify({ name: "harness", plugins: [bundle, { name: "demo", source: "./", strict: false, skills: ["./skills/demo"] }] }));
     await mkdir(join(root, "rules"));
     await writeFile(join(root, "rules/AGENTS.md"), "# Engineering rules\n\nKeep evidence.\n");
     await syncRules(root, true);
@@ -81,6 +81,14 @@ test("missing bundled LICENSE mutation", () => fixture(async root => {
   await writeFile(join(root, "skills/demo/LICENSE"), license);
   expect((await checkRepo(root)).failures).toEqual([]);
 }));
+test("marketplace identity must match the harness install commands", () => fixture(async root => {
+  const path = join(root, ".claude-plugin/marketplace.json");
+  const market = JSON.parse(await readFile(path, "utf8"));
+  market.name = "other";
+  await writeFile(path, JSON.stringify(market));
+  expect((await checkRepo(root)).failures.join("\n")).toContain("marketplace name must be harness");
+}));
+
 test("harness bundle cannot be missing or select only one skill", () => fixture(async root => {
   const path = join(root, ".claude-plugin/marketplace.json");
   const market = JSON.parse(await readFile(path, "utf8"));
@@ -125,7 +133,7 @@ test("declared skill dependencies permit only listed links and install their clo
     await writeFile(join(root, "skills", name, "SKILL.md"), skill({ ...valid, name, ...(name === "helper" ? { metadata: { "requires-skills": "leaf" } } : {}) }));
     await writeFile(join(root, "skills", name, "LICENSE"), license);
   }
-  const market = { plugins: [bundle,
+  const market = { name: "harness", plugins: [bundle,
     { name: "demo", source: "./", strict: false, skills: ["./skills/demo", "./skills/helper", "./skills/leaf"] },
     { name: "helper", source: "./", strict: false, skills: ["./skills/helper", "./skills/leaf"] },
     { name: "leaf", source: "./", strict: false, skills: ["./skills/leaf"] }] };
@@ -332,7 +340,7 @@ for (const template of ["bot", "project"]) {
       await writeFile(join(root, "skills", name, "SKILL.md"), skill({ ...valid, name }));
       await writeFile(join(root, "skills", name, "LICENSE"), license);
     }
-    await writeFile(join(root, ".claude-plugin/marketplace.json"), JSON.stringify({ plugins: [bundle, ...names.map(name => ({ name, source: "./", strict: false, skills: [`./skills/${name}`] }))] }));
+    await writeFile(join(root, ".claude-plugin/marketplace.json"), JSON.stringify({ name: "harness", plugins: [bundle, ...names.map(name => ({ name, source: "./", strict: false, skills: [`./skills/${name}`] }))] }));
     expect(Bun.spawnSync(["git", "-C", root, "add", "."]).exitCode).toBe(0);
     expect((await checkRepo(root)).failures).toEqual([]);
   }));
