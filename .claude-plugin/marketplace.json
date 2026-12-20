@@ -51,6 +51,15 @@
       ]
     },
     {
+      "name": "publish",
+      "source": "./",
+      "strict": false,
+      "description": "Publish files and video exports to Google Drive, static pages to Cloudflare Pages, and the create-artifact app to Cloudflare, with approval and journaled replace.",
+      "skills": [
+        "./skills/publish"
+      ]
+    },
+    {
       "name": "sentry-issue-review",
       "source": "./",
       "strict": false,

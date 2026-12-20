@@ -38,6 +38,8 @@ jobs:
       - name: Test create-video
         working-directory: skills/create-video/Tools
         run: bun test
+      - name: Test publish
+        run: bun test skills/publish/Tools
       - name: Test presentations
         run: |
           uvx --with playwright==1.58.0 playwright install chromium

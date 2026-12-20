@@ -9,6 +9,7 @@ Reusable agent skills by Noam Siegel. Each skill is self-contained under `skills
 | [create-video](skills/create-video/SKILL.md) | Script, narrate, animate and export local explainers with HyperFrames and Phonon. | [Tools and setup](skills/create-video/Tools/README.md) |
 | [improve-codebase-documentation](skills/improve-codebase-documentation/SKILL.md) | Audit, consolidate and rewrite codebase documentation against live source. | None |
 | [presentations](skills/presentations/SKILL.md) | Build evidence-grounded talk decks, timed scripts and Q&A backups as offline HTML. | [Tools and setup](skills/presentations/Tools/README.md) |
+| [publish](skills/publish/SKILL.md) | Publish files and video exports to Google Drive, static pages to Cloudflare Pages, and the create-artifact app to Cloudflare, with dry-run approval and URL-preserving replacement. | [Tools and setup](skills/publish/Tools/README.md) |
 | [sentry-issue-review](skills/sentry-issue-review/SKILL.md) | Triage Sentry issues and trace them to root-cause fixes. | Authorized Sentry access |
 
 [Engineering rules](rules/README.md): portable `AGENTS.md`-style rules with copies for Claude Code, Gemini CLI, Cursor, Cline, GitHub Copilot and Windsurf. Installing a skill does not install them.
