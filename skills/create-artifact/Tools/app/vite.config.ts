@@ -25,6 +25,9 @@ export default defineConfig({
     cloudflare({ persistState: process.env.ARTIFACTS_STATE_DIR ? { path: process.env.ARTIFACTS_STATE_DIR } : true, config: { vars: { TEAM_DOMAIN: DEV_URL } } }),
   ],
   resolve: {
+    // Shared document-starter components are compiled into this app. Resolve their React from
+    // the app so the bundle has one React and the build needs only the app's own dependencies.
+    dedupe: ["react", "react-dom"],
     alias: {
       "@": path.resolve(import.meta.dirname, "./src"),
     },

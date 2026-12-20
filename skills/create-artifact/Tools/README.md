@@ -157,7 +157,7 @@ WRANGLER_SEND_METRICS=false bunx --no-install playwright test --config scripts/p
 
 Files ending `.pw.ts` require Chromium. They cover real local Worker/UI interaction, document sandbox restrictions, SDK anchors, decision-list reflow, theme contrast, screenshots, layout and accessibility. They are deliberately not named `.test.ts`, so plain Bun tests never collect them. Screenshots are local review candidates, not automatically approved reference images. Reports, traces, candidates, generated bundles and dependency directories are ignored.
 
-`bun run build` typechecks and creates Worker/static assets for a publisher handoff. It is not a remote operation. Optional focused mutation checks are exposed by `bun Tools/check-safety.ts --help`; run only the relevant safety slice, not an unbounded mutation campaign.
+`bun run build` typechecks the shipped app and Worker and creates Worker/static assets for a publisher handoff; it needs only the app's own dependencies (`bun install --frozen-lockfile` in `Tools/app`), which is the publisher contract. `bun run typecheck` also covers the dev and browser-check scripts. It is not a remote operation. Optional focused mutation checks are exposed by `bun Tools/check-safety.ts --help`; run only the relevant safety slice, not an unbounded mutation campaign.
 
 ## Design loop
 

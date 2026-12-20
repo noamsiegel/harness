@@ -51,6 +51,8 @@ jobs:
           WRANGLER_SEND_METRICS: "false"
         run: |
           bun install --frozen-lockfile
+          # Publisher contract: the shipped build needs only the app's own dependencies.
+          bun run build
           (cd ../document-starter && bun install --frozen-lockfile)
           bun run typecheck
           bun test ../test
