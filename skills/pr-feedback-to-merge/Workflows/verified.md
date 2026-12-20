@@ -1,5 +1,4 @@
 # Verify the final fix head
 
-1. Read repository CI and run affected tests, lint and delegated acceptance checks. Exercise the changed consumer path end to end in a clean realistic fixture; include the reviewer's reported case and prevention boundary. Retain exact commands and collected counts.
-2. Mutation-check each new assertion in a disposable copy, observing the targeted check fail. Fix failed checks at their root rather than accepting a green subset. Mock-only checks do not prove external reachability or production behavior.
-3. Record `verified` with the final full `head`, `commands_results` pairs and `end_to_end`; check. Any later head change needs fresh affected checks and review recovery, not stale evidence.
+1. Read and follow [ship-change's verification policy](../../ship-change/Policy.md#local-verification) and [assertion checks](../../ship-change/Policy.md#assertions-must-detect-defects). Exercise the changed consumer path end to end in an isolated realistic fixture, including the reported case and prevention boundary; mock-only checks do not prove live reachability or production behavior.
+2. Record `verified` with final full `head`, paired `commands_results` and `end_to_end`; check. Later head changes require fresh affected checks and review recovery.

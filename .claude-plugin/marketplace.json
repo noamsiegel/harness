@@ -10,14 +10,23 @@
       "source": "./",
       "strict": false,
       "description": "Take a bug or incident from reproduction through root fix, prevention and measured production verification.",
-      "skills": ["./skills/bug-to-root-fix"]
+      "skills": [
+        "./skills/bug-to-root-fix",
+        "./skills/diagnose-bug",
+        "./skills/pr-feedback-to-merge",
+        "./skills/ship-change"
+      ]
     },
     {
       "name": "pr-feedback-to-merge",
       "source": "./",
       "strict": false,
       "description": "Take authored PR feedback through comment inventory, technical fixes, in-thread replies, re-review and exact-head merge.",
-      "skills": ["./skills/pr-feedback-to-merge"]
+      "skills": [
+        "./skills/pr-feedback-to-merge",
+        "./skills/diagnose-bug",
+        "./skills/ship-change"
+      ]
     },
     {
       "name": "harness",
@@ -106,7 +115,10 @@
       "strict": false,
       "description": "Take a build request through alignment, implementation, verification and a shepherded merged PR with gated local run state.",
       "skills": [
-        "./skills/idea-to-merge"
+        "./skills/idea-to-merge",
+        "./skills/pr-feedback-to-merge",
+        "./skills/diagnose-bug",
+        "./skills/ship-change"
       ]
     },
     {

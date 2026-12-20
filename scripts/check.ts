@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-import { readFile, readdir, realpath, stat } from "node:fs/promises";
+import { readFile, readdir, realpath, stat, writeFile } from "node:fs/promises";
 import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { validateLifecycle } from "../shared/lifecycle.ts";
 import { syncRules } from "./check-rules";
@@ -150,12 +150,13 @@ function checkBot(source: string, name: string, skills: string[], fail: (message
   }
 }
 
-export async function checkRepo(root: string): Promise<{ failures: string[]; skills: number; bots: number; files: number }> {
+export async function checkRepo(root: string, write = false): Promise<{ failures: string[]; skills: number; bots: number; files: number }> {
   root = resolve(root);
   const failures: string[] = [];
   const fail = (file: string, line: number, message: string) => failures.push(`${file}:${line}: ${message}`);
   const skills = (await readdir(join(root, "skills"), { withFileTypes: true })).filter(entry => entry.isDirectory()).map(entry => entry.name).sort();
   if (!skills.length) fail("skills", 1, "no skill directories");
+  const dependencies = new Map<string, string[]>(), optionalLocal = new Set<string>();
   for (const name of skills) {
     const file = `skills/${name}/SKILL.md`;
     try {
@@ -171,6 +172,13 @@ export async function checkRepo(root: string): Promise<{ failures: string[]; ski
       if ("compatibility" in metadata && (typeof metadata.compatibility !== "string" || !metadata.compatibility.trim() || metadata.compatibility.length > 500)) fail(file, 1, "frontmatter compatibility must be a nonempty string of at most 500 characters");
       if ("allowed-tools" in metadata && typeof metadata["allowed-tools"] !== "string") fail(file, 1, "frontmatter allowed-tools must be a string");
       if ("metadata" in metadata && (!record(metadata.metadata) || Object.values(metadata.metadata).some(value => typeof value !== "string"))) fail(file, 1, "frontmatter metadata must map strings to strings");
+      const required = record(metadata.metadata) ? metadata.metadata["requires-skills"] : undefined;
+      const names = typeof required === "string" ? required.trim().split(/\s+/).filter(Boolean) : [];
+      dependencies.set(name, names);
+      for (const dependency of names) {
+        if (!skills.includes(dependency)) fail(file, 1, `required skill does not exist: ${dependency}`);
+      }
+      if (source.includes("If local/instructions.md exists beside this file, read it before acting; it holds this installation's private rules.")) optionalLocal.add(name);
     } catch (error) { fail(file, 1, `cannot read skill: ${error instanceof Error ? error.message : error}`); }
     try { if (!(await stat(join(root, "skills", name, "LICENSE"))).isFile()) throw new Error("not a file"); }
     catch { fail(file, 1, "skill requires a LICENSE file"); }
@@ -201,16 +209,25 @@ export async function checkRepo(root: string): Promise<{ failures: string[]; ski
     const market = JSON.parse(await readFile(join(root, marketFile), "utf8"));
     if (!Array.isArray(market.plugins)) throw new Error("plugins must be an array");
     const seen = new Set<string>();
+    let changed = false;
+    const closure = (name: string, found = new Set<string>()): Set<string> => {
+      if (found.has(name)) return found;
+      found.add(name);
+      for (const dependency of [...dependencies.get(name) ?? []].sort()) if (skills.includes(dependency)) closure(dependency, found);
+      return found;
+    };
     for (const entry of market.plugins) {
       if (!entry || typeof entry.name !== "string" || ![...skills, "harness"].includes(entry.name) || seen.has(entry.name)) {
         fail(marketFile, 1, "entries must name each skill directory and harness exactly once"); continue;
       }
       seen.add(entry.name);
-      const expected = entry.name === "harness" ? "./skills" : `./skills/${entry.name}`;
-      if (entry.source !== "./" || entry.strict !== false || !Array.isArray(entry.skills) || entry.skills.length !== 1 || entry.skills[0] !== expected) fail(marketFile, 1, `invalid root-source skill entry: ${entry.name}`);
+      const expected = entry.name === "harness" ? ["./skills"] : [...closure(entry.name)].map(name => `./skills/${name}`);
+      if (write && JSON.stringify(entry.skills) !== JSON.stringify(expected)) { entry.skills = expected; changed = true; }
+      if (entry.source !== "./" || entry.strict !== false || JSON.stringify(entry.skills) !== JSON.stringify(expected)) fail(marketFile, 1, `invalid root-source skill entry: ${entry.name}`);
     }
     for (const name of skills) if (!seen.has(name)) fail(marketFile, 1, `missing skill entry: ${name}`);
     if (!seen.has("harness")) fail(marketFile, 1, "missing harness bundle");
+    if (changed) await writeFile(join(root, marketFile), JSON.stringify(market, null, 2) + "\n");
   } catch (error) { fail(marketFile, 1, `invalid marketplace: ${error instanceof Error ? error.message : error}`); }
   try {
     for (const path of await syncRules(root)) fail(path, 1, "drifted from rules/AGENTS.md; run bun scripts/check-rules.ts --write");
@@ -250,15 +267,29 @@ export async function checkRepo(root: string): Promise<{ failures: string[]; ski
           const anchor = hash < 0 ? "" : decodeURIComponent(target.slice(hash + 1));
           const destination = path.startsWith("/") ? resolve(root, `.${path}`) : resolve(root, dirname(file), path || ".");
           const resolved = !path ? join(root, file) : destination;
-          if (!inside(root, resolved) || skill && !inside(join(root, skill), resolved)) throw new Error(`link escapes ${skill ?? "repository"}: ${target}`);
-          const actual = await realpath(resolved);
-          if (!inside(await realpath(root), actual) || skill && !inside(await realpath(join(root, skill)), actual)) throw new Error(`link escapes ${skill ?? "repository"}: ${target}`);
+          const allowed = (candidate: string) => {
+            if (!inside(root, candidate)) throw new Error(`link escapes repository: ${target}`);
+            if (!skill || inside(join(root, skill), candidate)) return;
+            const dependency = /^skills\/([^/]+)(?:\/|$)/.exec(relative(root, candidate))?.[1];
+            if (!dependency) throw new Error(`link escapes ${skill}: ${target}`);
+            if (!dependencies.get(skill.slice(7))?.includes(dependency)) throw new Error(`unlisted skill dependency: ${dependency}`);
+          };
+          // Keep the skill boundary even when a declared sibling is reached through a symlink.
+          allowed(resolved);
+          let actual: string;
+          try { actual = await realpath(resolved); }
+          catch (error) {
+            if (record(error) && error.code === "ENOENT" && skill && !anchor && resolved === join(root, skill, "local/instructions.md") && optionalLocal.has(skill.slice(7))) continue;
+            throw error;
+          }
+          const canonicalRoot = await realpath(root);
+          allowed(resolve(root, relative(canonicalRoot, actual)));
           if (anchor && extname(resolved).toLowerCase() === ".md") {
             let slugs = anchors.get(actual);
             if (!slugs) { slugs = headings(await readFile(actual, "utf8")); anchors.set(actual, slugs); }
             if (!slugs.has(anchor)) throw new Error(`broken anchor: ${target}`);
           }
-        } catch (error) { fail(file, line, error instanceof Error && /^(?:link escapes|broken anchor)/.test(error.message) ? error.message : `broken link: ${target}`); }
+        } catch (error) { fail(file, line, error instanceof Error && /^(?:link escapes|broken anchor|unlisted skill dependency)/.test(error.message) ? error.message : `broken link: ${target}`); }
       }
     } catch (error) { fail(file, 1, `cannot scan tracked file: ${error instanceof Error ? error.message : error}`); }
   }
@@ -266,7 +297,8 @@ export async function checkRepo(root: string): Promise<{ failures: string[]; ski
 }
 
 if (import.meta.main) {
-  const result = await checkRepo(resolve(import.meta.dir, ".."));
+  if (process.argv.slice(2).some(arg => arg !== "--write")) throw new Error("Usage: bun scripts/check.ts [--write]");
+  const result = await checkRepo(resolve(import.meta.dir, ".."), process.argv.includes("--write"));
   if (result.failures.length) { console.error(result.failures.join("\n")); process.exit(1); }
   console.log(`Checked ${result.skills} skill(s), ${result.bots} bot(s), marketplace and ${result.files} tracked files.`);
 }

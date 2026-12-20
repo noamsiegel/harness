@@ -14,7 +14,7 @@ Start `SKILL.md` with YAML frontmatter. Required here: `name`, `description`, `l
 
 Optional fields: `compatibility` (1-500 characters, only real environment requirements), `metadata` (string-to-string map), `allowed-tools` (string). No other keys. See the [Agent Skills specification](https://agentskills.io/specification).
 
-Copy the root [LICENSE](LICENSE) into the skill folder. Keep third-party licenses and notices with bundled assets. Keep relative links inside the skill folder so standalone installs work. Use host-neutral instructions, explicit approval boundaries and documented fallbacks for optional host features.
+Copy the root [LICENSE](LICENSE) into the skill folder. Keep third-party licenses and notices with bundled assets. Follow [create-skill's disclosure contract](skills/create-skill/references/disclosure.md) for ownership, skill dependencies and private add-ons. Use host-neutral instructions, explicit approval boundaries and documented fallbacks for optional host features.
 
 Never include private data, credentials, personal paths or internal service details. Tests use invented data and fake external services, run offline and cover behavior changes.
 

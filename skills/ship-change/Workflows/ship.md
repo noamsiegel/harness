@@ -63,3 +63,26 @@ After push, fetch the authoritative default branch. Until the contribution is in
 Check both the intended behavior and adjacent safety guarantees. Handle squash and rebase merges by inspecting the resulting content, not by requiring the original commit hash. If a path or behavior is absent, investigate the integration instead of repeating the branch's claims.
 
 If deployment was authorized and performed, read the target's deployed revision and run the planned bounded check there. Finish the [delivery record](../Policy.md#delivery-record), distinguishing local, pushed, reviewed, merged, and deployed evidence. Mark any unavailable result UNVERIFIED.
+
+## Exact-head readiness
+
+Use the repository's live review gate, not a parallel detector. Re-enumerate inline threads, review bodies, conversation comments, bot findings, unanswered threads, required CI and reviewers on the current full head. Follow the repository's recovery and re-review procedure after every head change; never clear another reviewer's verdict. Product, scope and disagreement need the user's decision, and human-addressed replies need their applicable approval or explicit delegation.
+
+Obtain a fresh observed `ready_to_merge` result bound to that head. If no readiness tool exists, retain one explicit head-bound record of every required check, review and resolved thread, with commands and results. Missing or unknown requirements block readiness; a green subset is not readiness.
+
+## Guarded merge
+
+Immediately before merging, reread the authoritative PR head and run the repository readiness gate again. If the head changed, repeat affected verification and review; never reuse or hand-edit a stale readiness record.
+
+Read merge-triggered workflows and deployment runbooks first. Name environments, exact changes, checks, rollback and the actor for every step. Obtain merge and deployment approval unless existing policy explicitly delegates those routine actions. Always-ask effects, including production writes, infrastructure/auth changes, spending and external contact, remain separately gated even behind a merge.
+
+Use `gh pr merge <PR> --squash --match-head-commit <head>` without admin bypass. A refused merge or unavailable squash policy blocks this procedure; do not silently substitute another method. Read the PR's actual merge record and fresh target-branch source to prove the change landed. Record the ready head, actual merge commit and observed boolean `deploy_triggered`; never infer deployment from merging.
+
+## Deployment verification
+
+For a merge-triggered deployment, follow the repository's coordination runbook and watch every required run and promotion belonging to the actual merge commit and intended environment. A separate manual deploy keeps its own approval and runbook; do not start one merely to complete a lifecycle.
+
+Read actual health results, verify delivered behavior in the intended environment and confirm a usable rollback path. A successful build or staging-only run does not prove production promotion. On failure, retain the failed producer and follow recovery policy with approval for rollback or other gated writes. Unknown or failing health cannot pass.
+
+Show source-linked merge, deployment and health records with before -> after outcomes. Keep local, merged and deployed claims separate, naming blocked or unverified environments.
+

@@ -105,6 +105,50 @@ for (const [label, body, message] of [
   }));
 }
 
+test("declared skill dependencies permit only listed links and install their closure", () => fixture(async root => {
+  for (const name of ["helper", "leaf"]) {
+    await mkdir(join(root, "skills", name));
+    await writeFile(join(root, "skills", name, "SKILL.md"), skill({ ...valid, name, ...(name === "helper" ? { metadata: { "requires-skills": "leaf" } } : {}) }));
+    await writeFile(join(root, "skills", name, "LICENSE"), license);
+  }
+  const market = { plugins: [bundle,
+    { name: "demo", source: "./", strict: false, skills: ["./skills/demo", "./skills/helper", "./skills/leaf"] },
+    { name: "helper", source: "./", strict: false, skills: ["./skills/helper", "./skills/leaf"] },
+    { name: "leaf", source: "./", strict: false, skills: ["./skills/leaf"] }] };
+  const entry = join(root, "skills/demo/SKILL.md"), catalog = join(root, ".claude-plugin/marketplace.json");
+  const body = "[helper](../helper/SKILL.md)\n";
+  await writeFile(catalog, JSON.stringify(market));
+  await writeFile(entry, skill(valid, body));
+  expect((await checkRepo(root)).failures.join("\n")).toContain("unlisted skill dependency: helper");
+  await writeFile(entry, skill({ ...valid, metadata: { "requires-skills": "helper" } }, body));
+  expect((await checkRepo(root)).failures).toEqual([]);
+  market.plugins[1]!.skills.pop();
+  await writeFile(catalog, JSON.stringify(market));
+  expect((await checkRepo(root)).failures.join("\n")).toContain("invalid root-source skill entry: demo");
+  expect((await checkRepo(root, true)).failures).toEqual([]);
+  expect(JSON.parse(await readFile(catalog, "utf8")).plugins[1].skills).toEqual(["./skills/demo", "./skills/helper", "./skills/leaf"]);
+  market.plugins[1]!.skills.push("./skills/leaf");
+  await writeFile(catalog, JSON.stringify(market));
+  await writeFile(entry, skill({ ...valid, metadata: { "requires-skills": "helper absent" } }, body));
+  expect((await checkRepo(root)).failures.join("\n")).toContain("required skill does not exist: absent");
+  await symlink(join(root, "skills/leaf/SKILL.md"), join(root, "skills/helper/alias.md"));
+  await writeFile(entry, skill({ ...valid, metadata: { "requires-skills": "helper" } }, "[alias](../helper/alias.md)\n"));
+  expect((await checkRepo(root)).failures.join("\n")).toContain("unlisted skill dependency: leaf");
+  await writeFile(entry, skill({ ...valid, metadata: { "requires-skills": "helper leaf" } }, "[alias](../helper/alias.md)\n"));
+  expect((await checkRepo(root)).failures).toEqual([]);
+}));
+
+test("only the documented optional private instructions link may be absent", () => fixture(async root => {
+  const entry = join(root, "skills/demo/SKILL.md");
+  const sentence = "If local/instructions.md exists beside this file, read it before acting; it holds this installation's private rules.";
+  await writeFile(entry, skill(valid, sentence + "\n[private](local/instructions.md)\n"));
+  expect((await checkRepo(root)).failures).toEqual([]);
+  await writeFile(entry, skill(valid, sentence + "\n[other](local/missing.md)\n"));
+  expect((await checkRepo(root)).failures.join("\n")).toContain("broken link: local/missing.md");
+  await writeFile(entry, skill(valid, "[private](local/instructions.md)\n"));
+  expect((await checkRepo(root)).failures.join("\n")).toContain("broken link: local/instructions.md");
+}));
+
 test("valid standalone skill, spec boundaries, heading slugs, code fences and owner notices", () => fixture(async root => {
   const body = [
     "# Demo", "[self](#demo)", "[guide](guide.md#hello-world)", "[duplicate](guide.md#hello-world-1)",

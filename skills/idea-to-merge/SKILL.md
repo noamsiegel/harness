@@ -3,11 +3,15 @@ name: idea-to-merge
 description: "Take a new build request from idea through questions, one approved aligned spec, design, implementation, verification and a shepherded merged PR, with gated local run state. Use when the user describes something new to build or explicitly invokes idea-to-merge. Not a replacement for a repository's review or deployment gate."
 license: MIT
 compatibility: "Requires Bun and Git for the checker. PR and deployment operations use the repository's own tools and permissions."
+metadata:
+  requires-skills: "pr-feedback-to-merge ship-change"
 ---
 
 # Idea to merged PR
 
 Finish one approved idea without losing its gates between sessions. Use the user's build request as intake; existing incident, review-only and deployment-only tasks keep their own workflows.
+
+If local/instructions.md exists beside this file, read it before acting; it holds this installation's private rules.
 
 ## Start and resume
 
@@ -59,3 +63,5 @@ Always ask before:
 Resolve product, scope or review disagreement with the user rather than silently choosing. Grilling ends only when no open questions remain; then obtain one aligned-spec approval, not routine approvals for every design step. Ask about design only when two root designs have materially different long-term regret. Safety approvals remain separate.
 
 **Merged never implies deployed.** Report the last proven stage, its producer evidence and any blocked gate. Never replace a repository's merge detector or infer deployment health from a merge.
+
+Read [pr-feedback-to-merge](../pr-feedback-to-merge/SKILL.md) for review handling and [ship-change](../ship-change/SKILL.md) for verification, readiness, merge and deployment. Stage files point to these owners and add only this lifecycle's evidence transitions.

@@ -3,11 +3,15 @@ name: pr-feedback-to-merge
 description: "Take review feedback on the user's PR through current-head comment inventory, technical fixes, approved product decisions, in-thread replies, re-shepherding and exact-head merge. Use for reviewer feedback on an existing authored PR; not a new feature, initial incident diagnosis or reviewing another author's PR."
 license: MIT
 compatibility: "Requires Bun and Git for local run state. Review and deployment use repository tools and permissions."
+metadata:
+  requires-skills: "diagnose-bug ship-change"
 ---
 
 # PR feedback to merged
 
 Finish the review round without losing a comment, author decision or exact-head gate. Routine technical work and user decisions take different paths.
+
+If local/instructions.md exists beside this file, read it before acting; it holds this installation's private rules.
 
 ## Start and resume
 
@@ -50,4 +54,4 @@ By default proceed with local investigation, implementation, tests and routine t
 
 Always ask before production data writes/destructive migrations; infrastructure, Terraform, auth or permission changes (including auto-applied roots); other messages to people or sharing/publishing; loosening safety/validation/approval controls; new spending, paid APIs or costly runs. Separate manual deploys need their own approval. Resolve product, scope and disagreement with the user; ask about implementation design only for genuine root alternatives with materially different long-term regret.
 
-These short local review/merge/deploy procedures intentionally mirror the lifecycle contract rather than link to another skill: the repository requires every installed skill and its relative links to remain self-contained. Repository-owned live procedures and gates remain authoritative.
+Read [diagnose-bug](../diagnose-bug/SKILL.md) for root corrections and [ship-change](../ship-change/SKILL.md) for verification, readiness, merge and deployment. This skill owns review inventory, classification and replies; stage files add the lifecycle's evidence transitions. Repository-owned live procedures and gates remain authoritative.

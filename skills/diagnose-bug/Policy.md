@@ -32,6 +32,8 @@ Get approval through the host's approval prompt or an explicit chat reply before
 
 Escalate a genuine choice between root designs with different consequences, not a choice between doing the root fix and avoiding it. State the broken invariant, current enforcement, why it fails, the recommended root fix, and each option's longer-term regret. Reopen a decision if new measured evidence breaks its premise.
 
+For a decision with multiple fix/design options, tag each `[root fix]` or `[mitigation]`, give each a 6-month regret line, and recommend the simplest long-term root fix unless a named cost blocks it.
+
 ## Completion
 
 Local tests prove only the local path. For a production defect, completion requires an authorized measured production check against a criterion set in advance, plus the prevention guard. For a local-only defect, verify in its actual target environment. Record the checked revision and environment.

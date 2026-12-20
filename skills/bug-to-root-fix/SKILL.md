@@ -3,11 +3,15 @@ name: bug-to-root-fix
 description: "Take a bug or incident from end-to-end reproduction through root cause, class-wide fix and prevention, exact-head review and merge, then measured production verification. Use for bug, incident, regression, slowness or data-problem reports; not a new feature request or review-only task."
 license: MIT
 compatibility: "Requires Bun and Git for local run state. Review and deployment use repository tools and permissions."
+metadata:
+  requires-skills: "diagnose-bug pr-feedback-to-merge ship-change"
 ---
 
 # Bug to verified root fix
 
 Finish the root fix and prove its production outcome. A local passing test or merged PR is not the finish line.
+
+If local/instructions.md exists beside this file, read it before acting; it holds this installation's private rules.
 
 ## Start and resume
 
@@ -49,4 +53,4 @@ By default proceed with local investigation, implementation, tests and routine t
 
 Always ask before production data writes/destructive migrations; infrastructure, Terraform, auth or permission changes (including auto-applied roots); other messages to people or sharing/publishing; loosening safety/validation/approval controls; new spending, paid APIs or costly runs. Separate manual deploys need their own approval. Resolve product, scope and disagreement with the user; ask about implementation design only for genuine root alternatives with materially different long-term regret.
 
-These short local review/merge/deploy procedures intentionally mirror the lifecycle contract rather than link to another skill: the repository requires every installed skill and its relative links to remain self-contained. Repository-owned live procedures and gates remain authoritative.
+Read [diagnose-bug](../diagnose-bug/SKILL.md) for diagnosis, [pr-feedback-to-merge](../pr-feedback-to-merge/SKILL.md) for review handling, and [ship-change](../ship-change/SKILL.md) for shipping. Stage files point to these owners and add only this lifecycle's evidence transitions. Repository-owned live procedures and gates remain authoritative.
