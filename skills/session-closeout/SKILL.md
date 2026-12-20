@@ -36,6 +36,21 @@ Set `REPO` to the verified checkout root. Inspect the relevant file changes when
 
 A failed probe means unknown, not empty. Do not manufacture confidence from an empty process scan or an old session summary.
 
+### Verify trunk content and push receipts
+
+Before marking publication or verification met, run the bundled [landed.sh](scripts/landed.sh) from the repository being checked. It needs Bash 3.2+ and Git; `--pr` also needs GitHub CLI and jq. Replace `/path/to/skill` with this skill's directory:
+
+```sh
+bash /path/to/skill/scripts/landed.sh 'src/parser.ts:expected behavior marker'
+bash /path/to/skill/scripts/landed.sh --against origin/develop 'src/parser.ts'
+bash /path/to/skill/scripts/landed.sh --pushed <old>..<new> --authored <commit>
+bash /path/to/skill/scripts/landed.sh --branch feature-one feature-two
+```
+
+Claims read trunk blobs, not local files or a stacked PR's base. `ABSENT` or `NO MATCH` fails the claim. Reconcile the actual range printed by `git push` with commits recorded when authored: repeat `--authored` for each expected commit, intended tip last. Missing commits, unexpected additions, or a different tip fail; a shared Git author identity is not session ownership.
+
+Branch mode prints tab-separated `LANDED`, `OPEN`, or `UNKNOWN`. It requires the remote branch to be gone and its changed-path content to match trunk before reporting `LANDED`. The helper attempts a trunk fetch, but falls back to the cached ref on failure; verify freshness separately before claiming current publication. Neither trunk content nor a supplied push receipt proves deployment.
+
 ## 3. Check four durable gates
 
 Mark each gate `met`, `unmet`, or `not applicable`, with a producer and the observed evidence. Use `not applicable` only when the session had no obligation in that category.
