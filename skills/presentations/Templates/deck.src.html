@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fixture Press · fabricated presentation template</title>
+<style>
+/*FONTS*/
+:root {
+  --bg: oklch(0.155 0.008 255);
+  --bg-raised: oklch(0.19 0.009 255);
+  --ink: oklch(0.95 0.012 85);
+  --muted: oklch(0.74 0.012 85);
+  --faint: oklch(0.56 0.01 85);
+  --rule: oklch(0.31 0.01 255);
+  --accent: oklch(0.84 0.15 78);
+  --accent-ink: oklch(0.2 0.03 78);
+  --over: oklch(0.72 0.16 28);
+  --serif: 'Instrument Serif', serif;
+  --sans: 'Geist', sans-serif;
+  --mono: 'Geist Mono', monospace;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: var(--bg); color: var(--ink); overflow: hidden; }
+body { font-family: var(--sans); font-size: 30px; line-height: 1.4; -webkit-font-smoothing: antialiased; }
+::selection { background: var(--accent); color: var(--accent-ink); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+
+#viewport { position: fixed; inset: 0; overflow: hidden; }
+#stage { width: 1600px; height: 900px; position: absolute; left: 50%; top: 50%; transform-origin: center; }
+.slide {
+  position: absolute; inset: 0; padding: 88px 112px 96px;
+  display: flex; flex-direction: column;
+  opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 320ms var(--ease), visibility 0s 320ms;
+}
+.slide.active { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 320ms var(--ease); }
+
+h1, h2 { font-family: var(--serif); font-weight: 400; letter-spacing: -0.02em; line-height: 1.02; text-wrap: balance; }
+h1 { font-size: 112px; }
+h2 { font-size: 84px; margin-bottom: 48px; }
+em { font-family: var(--serif); font-style: italic; font-size: 1.08em; }
+.accent { color: var(--accent); }
+.muted { color: var(--muted); }
+.mono { font-family: var(--mono); font-feature-settings: 'tnum'; }
+.num { font-family: var(--serif); font-variant-numeric: lining-nums tabular-nums; letter-spacing: -0.02em; }
+.byline { margin-top: auto; font-size: 24px; color: var(--muted); display: flex; gap: 28px; }
+.byline span + span::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--faint); margin-right: 28px; vertical-align: middle; }
+
+/* Title: shown during the introduction; budget 0 keeps the talk clock for the spoken slides */
+.title-line { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.title-line polyline { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linejoin: round; opacity: 0.3; }
+.title h1 { margin-top: auto; font-size: 124px; max-width: 14ch; }
+.title-sub { margin-top: 28px; font-size: 40px; color: var(--muted); max-width: 40ch; }
+.title .byline { margin-top: 72px; }
+
+/* 1. Hook */
+.hook { justify-content: center; }
+.hook h1 { font-size: 96px; max-width: 27ch; }
+.hook h1 + h1 { margin-top: 28px; }
+.hook .strike { color: var(--muted); }
+
+/* 2. Problem */
+.context { font-size: 28px; color: var(--muted); max-width: 54ch; margin-bottom: 56px; }
+.trio { display: grid; grid-template-columns: repeat(3, auto) 1fr; column-gap: 72px; align-items: end; }
+.trio .num { font-size: 136px; line-height: 0.9; }
+.trio .label { font-size: 24px; color: var(--muted); margin-top: 16px; }
+.fan { margin-top: auto; display: grid; grid-template-columns: auto 1fr; column-gap: 56px; align-items: center; }
+.fan p { font-size: 28px; max-width: 26ch; }
+.fan svg { width: 100%; height: 210px; }
+
+/* 3. Before */
+.before { display: grid; grid-template-columns: 1fr 1.3fr; column-gap: 96px; }
+.before h3 { font-family: var(--serif); font-weight: 400; font-size: 52px; margin-bottom: 24px; }
+.before p { font-size: 28px; color: var(--muted); }
+.before .facts { display: grid; grid-template-columns: auto 1fr; column-gap: 32px; row-gap: 18px; margin-top: 8px; align-items: baseline; }
+.before .facts .num { font-size: 64px; color: var(--ink); line-height: 1; }
+.before .facts span:not(.num) { font-size: 26px; color: var(--muted); }
+.pull { margin-top: auto; font-family: var(--serif); font-size: 64px; line-height: 1.1; max-width: 30ch; text-wrap: balance; }
+.pull .accent { font-style: italic; }
+
+/* 4. Insight */
+.pipeline { width: 100%; margin-top: 8px; }
+.pipeline .node rect { fill: var(--bg-raised); stroke: var(--rule); stroke-width: 1.5; }
+.pipeline .node.hot rect { fill: var(--accent); stroke: var(--accent); }
+.pipeline .node .t { font-family: var(--sans); font-weight: 500; font-size: 30px; fill: var(--ink); }
+.pipeline .node .s { font-family: var(--mono); font-size: 20px; fill: var(--muted); }
+.pipeline .node.hot .t, .pipeline .node.hot .s { fill: var(--accent-ink); }
+.pipeline .edge { stroke: var(--faint); stroke-width: 2; fill: none; }
+.pipeline .heal { stroke: var(--accent); stroke-dasharray: 8 10; }
+.pipeline .heal-label { font-family: var(--mono); font-size: 20px; fill: var(--accent); }
+.pipeline .once { font-family: var(--serif); font-style: italic; font-size: 30px; fill: var(--muted); }
+
+/* 5. Trust */
+.rows { border-top: 1px solid var(--rule); }
+.rows > div { display: grid; grid-template-columns: 1fr 1.15fr; column-gap: 64px; padding: 26px 0; border-bottom: 1px solid var(--rule); align-items: baseline; }
+.rows .if { font-size: 30px; color: var(--muted); }
+.rows .then { font-family: var(--serif); font-size: 44px; line-height: 1.1; }
+.rows code { font-family: var(--mono); font-size: 24px; color: var(--accent); }
+
+/* 6. Results */
+.results { padding-top: 72px; }
+.results h2 { margin-bottom: 8px; }
+.results .when { font-family: var(--mono); font-size: 20px; color: var(--muted); margin-bottom: 36px; }
+.results .grid { display: grid; grid-template-columns: 1fr 1.08fr; column-gap: 80px; }
+.ledger { width: 100%; border-collapse: collapse; font-size: 26px; }
+.ledger td { padding: 9px 0; border-bottom: 1px solid var(--rule); }
+.ledger td:last-child { text-align: right; font-family: var(--mono); font-feature-settings: 'tnum'; font-size: 28px; }
+.ledger tr.total td { border-bottom: 0; border-top: 2px solid var(--ink); padding-top: 14px; }
+.ledger tr.total td:last-child { color: var(--accent); }
+.ledger tr { opacity: 1; }
+.chart-wrap figcaption { font-size: 20px; color: var(--muted); margin-bottom: 10px; }
+.chart { width: 100%; height: auto; overflow: visible; }
+.chart .grid line { stroke: var(--rule); stroke-width: 1; }
+.chart .axis { font-family: var(--mono); font-size: 18px; fill: var(--faint); }
+.chart .cua { stroke: var(--muted); stroke-width: 2.5; fill: none; stroke-dasharray: 3 7; stroke-linecap: round; }
+.chart .mesh { stroke: var(--accent); stroke-width: 4; fill: none; stroke-linejoin: round; }
+.chart .tag { font-family: var(--sans); font-size: 18px; font-weight: 500; }
+.chart .tag.m { fill: var(--accent); }
+.chart .tag.c { fill: var(--muted); }
+.pipeline .node rect { transition: stroke 250ms var(--ease), stroke-width 250ms var(--ease); }
+.pipeline .node.lit rect { stroke: var(--accent); stroke-width: 3; }
+.pipeline .dot { fill: var(--accent); opacity: 0; }
+.since { margin-top: auto; display: flex; flex-wrap: wrap; gap: 14px 44px; font-size: 24px; color: var(--muted); }
+.since strong { color: var(--ink); font-weight: 500; }
+.credit { margin-top: 18px; font-size: 20px; color: var(--faint); }
+
+/* 7. Next */
+.next .pair { display: grid; grid-template-columns: 1fr 1fr; column-gap: 96px; margin-top: 8px; }
+.next h2 { font-size: 92px; margin-bottom: 24px; }
+.next p { font-size: 28px; color: var(--muted); max-width: 30ch; }
+.next .cta { margin-top: auto; font-family: var(--serif); font-style: italic; font-size: 104px; color: var(--accent); letter-spacing: -0.02em; }
+
+/* Backup */
+.qa { display: grid; row-gap: 40px; }
+.qa dt { font-family: var(--serif); font-size: 46px; line-height: 1.1; margin-bottom: 12px; }
+.qa dd { font-size: 27px; color: var(--muted); max-width: 64ch; }
+.qa .draft { color: var(--over); font-family: var(--mono); font-size: 20px; margin-left: 8px; }
+.evidence { width: 100%; border-collapse: collapse; font-size: 19px; }
+.evidence th { text-align: left; font-weight: 500; color: var(--muted); padding: 0 16px 10px 0; border-bottom: 1px solid var(--ink); }
+.evidence td { padding: 9px 16px 9px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.evidence td:nth-child(2) { font-family: var(--mono); font-feature-settings: 'tnum'; white-space: nowrap; }
+.evidence td:nth-child(3) { color: var(--muted); font-family: var(--mono); font-size: 16px; }
+
+/* Progress + presenter */
+#progress { position: fixed; left: 0; bottom: 0; height: 3px; background: var(--accent); transition: width 320ms var(--ease); }
+#fs {
+  position: fixed; top: 16px; right: 16px; z-index: 5; display: flex; align-items: center; gap: 8px;
+  padding: 8px 12px; font: 500 14px var(--mono); color: var(--muted); cursor: pointer;
+  background: oklch(0.19 0.009 255 / 0.85); border: 1px solid var(--rule); border-radius: 8px;
+  opacity: 0.55; transition: opacity 200ms var(--ease), color 200ms var(--ease);
+}
+#fs:hover, #fs:focus-visible { opacity: 1; color: var(--ink); }
+html:fullscreen #fs { display: none; }
+#notes {
+  position: fixed; left: 0; right: 0; bottom: 0; max-height: 46vh; overflow: auto;
+  background: oklch(0.12 0.008 255 / 0.97); border-top: 1px solid var(--rule);
+  padding: 20px 32px 28px; font-size: 18px; line-height: 1.55; display: none;
+}
+#notes.open { display: block; }
+#notes .bar { display: flex; gap: 28px; align-items: baseline; font-family: var(--mono); font-size: 15px; color: var(--muted); margin-bottom: 12px; font-feature-settings: 'tnum'; }
+#notes .bar .over { color: var(--over); }
+#notes .bar .keys { margin-left: auto; color: var(--faint); }
+#notes .body p { max-width: 90ch; margin-bottom: 10px; }
+.slide aside { display: none; }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div id="viewport"><div id="stage">
+<section class="slide title" data-budget="0" data-scene="title">
+  <svg class="title-line" id="title-line" viewBox="0 0 1600 900" aria-hidden="true"></svg>
+  <h1>From scramble <em class="accent">to habit.</em></h1>
+  <p class="title-sub">Fixture Press: a fictional demo talk</p>
+  <div class="byline"><span>Presenter name</span><span>Role, Company</span></div>
+  <aside><p>On screen while you're introduced. Not spoken; the clock starts when you advance to the hook. Replace every fabricated claim before presenting.</p></aside>
+</section>
+
+<section class="slide hook" data-budget="30" data-scene="hook">
+  <h1 class="strike">The report was ready.<br>The data was not.</h1>
+  <h1>From a weekly scramble<br>to a <span class="accent">daily habit.</span></h1>
+  <aside><p>Imagine a small publisher called Fixture Press. It is fictional, and every number in this talk is invented. On Monday morning, an editor opens the weekly report and finds that Friday's changes are missing. The report looks finished, but the decision has already moved on. This is a story about replacing that weekly scramble with a daily habit. The interesting part is not making a faster report. It is knowing which parts of the report deserve to be trusted.</p></aside>
+</section>
+
+<section class="slide" data-budget="45" data-scene="trio">
+  <h2>One report. Many moving parts.</h2>
+  <p class="context">A fictional publishing team needs a current view of its catalog before deciding what to print next.</p>
+  <div class="trio">
+    <div><div class="num">240</div><div class="label">update attempts in the demo</div></div>
+    <div><div class="num">12</div><div class="label">invented source systems</div></div>
+    <div><div class="num">0</div><div class="label">real customer records</div></div>
+  </div>
+  <div class="fan"><p>One catalog branches into <span class="accent">many editions.</span></p><svg viewBox="0 0 900 210" role="img" aria-label="One fictional catalog branches into twelve editions"><path d="M70 105 H210 M210 24 V186 M210 24 H310 M210 105 H310 M210 186 H310" fill="none" stroke="var(--faint)" stroke-width="3"/><circle cx="70" cy="105" r="24" fill="var(--accent)"/><g fill="var(--rule)"><rect x="310" y="4" width="490" height="40" rx="6"/><rect x="310" y="85" width="490" height="40" rx="6"/><rect x="310" y="166" width="490" height="40" rx="6"/></g></svg></div>
+  <aside><p>Our imaginary team has twelve source systems. Yesterday's fixture contains two hundred and forty update attempts, not two hundred and forty successful updates. That distinction will matter in a moment. One catalog also contains many editions, so a title alone cannot identify a record. The team needs both the title and the edition before it can use a price. None of this is real customer information. These are deliberately fabricated inputs that make the layout reusable without carrying a company's private numbers into the next talk. In a real presentation, each number here would point to the system that produced it.</p></aside>
+</section>
+
+<section class="slide" data-budget="35" data-scene="before">
+  <h2>Before the habit. After the change.</h2>
+  <div class="before"><div><h3>A weekly scramble</h3><p>Someone reconciles the sources by hand, then sends a report that immediately starts aging.</p></div><div><h3>A daily, checked report</h3><div class="facts"><span class="num">$120 → $12</span><span>fictional cost per run</span><span class="num">Weekly → daily</span><span>fictional refresh cadence</span></div></div></div>
+  <p class="pull">A polished report is not the same as <span class="accent">a current decision.</span></p>
+  <aside><p>Before the change, someone reconciles the sources by hand every week. The work costs an invented hundred and twenty dollars per run. After the change, the same fictional task costs twelve dollars and runs daily. That is ten times cheaper per run, not ten times cheaper per month. Running more often changes the monthly comparison, so we should not quietly swap denominators. The useful change is that the editor can make a current decision each morning instead of waiting for a weekly reconciliation. The report becomes part of the work rather than a special event around it.</p></aside>
+</section>
+
+<section class="slide" data-budget="60" data-scene="pipeline">
+  <h2>Explore once. <span class="accent">Check every time.</span></h2>
+  <svg class="pipeline" viewBox="0 0 1376 430" role="img" aria-label="Explore, compile, review, replay; failures return for review">
+    <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--faint)"/></marker></defs>
+    <text class="once" x="20" y="34">learn the source</text><text class="once" x="1064" y="34">repeat the work</text>
+    <g class="node" transform="translate(0,56)"><rect width="290" height="132" rx="14"/><text class="t" x="28" y="58">Explore</text><text class="s" x="28" y="96">find the contract</text></g>
+    <g class="node" transform="translate(354,56)"><rect width="290" height="132" rx="14"/><text class="t" x="28" y="58">Compile</text><text class="s" x="28" y="96">repeatable steps</text></g>
+    <g class="node" transform="translate(708,56)"><rect width="290" height="132" rx="14"/><text class="t" x="28" y="58">Review</text><text class="s" x="28" y="96">approve a version</text></g>
+    <g class="node hot" transform="translate(1062,56)"><rect width="300" height="132" rx="14"/><text class="t" x="28" y="58">Replay</text><text class="s" x="28" y="96">check the result</text></g>
+    <g class="node" transform="translate(1062,284)"><rect width="300" height="132" rx="14"/><text class="t" x="28" y="58">Classify</text><text class="s" x="28" y="96">route the failure</text></g>
+    <path class="edge" d="M292,122 H350" marker-end="url(#arrow)"/><path class="edge" d="M646,122 H704" marker-end="url(#arrow)"/><path class="edge" d="M1000,122 H1058" marker-end="url(#arrow)"/><path class="edge" d="M1212,190 V280" marker-end="url(#arrow)"/>
+    <path class="edge heal" d="M1060,350 H145 V194" marker-end="url(#arrow)"/><text class="heal-label" x="190" y="336">changed source → review before reuse</text>
+  </svg>
+  <aside><p>The design separates learning a source from repeating the work. First, explore the source and identify its contract. Then compile repeatable steps and ask a person to review a particular version. Only that reviewed version is replayed. Every replay still checks its result, because yesterday's approval cannot prove that today's input is correct. If the source changes, the failure is classified and sent back for review. This diagram is an illustrative architecture, not a claim about a production system. For your own talk, replace each box with the actual component that owns the behavior, and check the arrows against the code before you describe how recovery works.</p></aside>
+</section>
+
+<section class="slide" data-budget="40" data-scene="rows">
+  <h2>Fast is useful. <span class="accent">Trust is required.</span></h2>
+  <div class="rows"><div><span class="if">If the edition does not match</span><span class="then">Withhold the result.</span></div><div><span class="if">If the source cannot be identified</span><span class="then">Report an unknown, not a guess.</span></div><div><span class="if">If the checks pass</span><span class="then">Count a <code>verified</code> outcome.</span></div><div><span class="if">If the source changes</span><span class="then">Route it back for review.</span></div></div>
+  <aside><p>Here are the rules our fictional team would insist on. If the edition does not match, withhold the result. If the source cannot be identified, report an unknown rather than filling the gap with a plausible value. If the checks pass, count a verified outcome. If the source changes, route it back for review. These are the boundaries that keep an attempted update from becoming a misleading success claim. In a real talk, I would show the exact checks and their owner in backup material, not imply that a green dashboard proves more than it actually measures.</p></aside>
+</section>
+
+<section class="slide results" data-budget="50" data-scene="results">
+  <h2>A fictional day's ledger</h2><p class="when">Illustrative fixture only · not production measurements</p>
+  <div class="grid"><table class="ledger"><tbody><tr><td>Update attempts</td><td>240</td></tr><tr><td>Verified updates</td><td>216</td></tr><tr><td>Withheld updates</td><td>24</td></tr><tr><td>Invented source systems</td><td>12</td></tr><tr><td>Verified / attempted</td><td>90%</td></tr><tr class="total"><td>Fictional daily cost</td><td>$12</td></tr></tbody></table>
+  <figure class="chart-wrap"><figcaption>Illustrative coverage of eligible demo records</figcaption><svg id="chart" class="chart" viewBox="0 0 700 360" role="img" aria-label="Invented coverage rises from 10 to 90 percent over seven weeks"></svg></figure></div>
+  <div class="since"><span><strong>240 attempts ≠ 216 verified</strong></span><span><strong>10×</strong> cheaper per run</span><span><strong>Weekly → daily</strong></span></div>
+  <p class="credit">All values are fabricated for this template. No production outcomes or attribution are implied.</p>
+  <aside><p>Now read the ledger carefully. There were two hundred and forty attempts. Two hundred and sixteen passed the checks, and twenty four were withheld. The verified fraction is ninety percent. The chart uses seven invented weekly values to show how a trend can sit beside a precise daily count without pretending they are the same measure. The daily cost is twelve fictional dollars. Each comparison needs its own time window and denominator. These examples are intentionally modest: the purpose of evidence is to make a useful claim defensible, not to make the biggest possible number look like the best possible result.</p></aside>
+</section>
+
+<section class="slide next" data-budget="40" data-scene="next">
+  <div class="pair"><div><h2>Now: a daily habit.</h2><p>Make the current decision easy, with uncertainty visible.</p></div><div><h2>Next: one more source.</h2><p>Expand only when the same checks can travel with the work.</p></div></div><p class="cta">Bring one hard example.</p>
+  <aside><p>The next step is not a promise to connect every source at once. It is to bring one hard example and see whether the same checks still hold. Today, the goal is a daily habit with uncertainty visible. Tomorrow, the team can expand to another source without abandoning that discipline. If you replace this fictional story with your own, choose one concrete action the audience can take after the talk. Ask for that action directly. For this demonstration, the invitation is simple: bring one hard example, identify its producer, and decide what evidence would make its result worth trusting.</p></aside>
+</section>
+
+<section class="slide backup" data-backup>
+  <h2>Questions worth asking</h2><dl class="qa"><div><dt>What happens to the missing 24?</dt><dd>The fictional fixture withholds them. In a real deck, cite the classifier and recovery path before describing either.</dd></div><div><dt>Is this approved for outside audiences?</dt><dd>No real system is described. Replace this answer only after confidentiality review. <span class="draft">draft: presenter approval required</span></dd></div><div><dt>Who deserves credit?</dt><dd>Name the actual contributors and platform owners, grounded in their records. Do not infer sole authorship from a headline count.</dd></div></dl><aside><p>Backup only. Draft answers are not approved claims. Replace illustrative answers with code-grounded answers and source references.</p></aside>
+</section>
+
+<section class="slide backup" data-backup>
+  <h2>Where the example comes from</h2><table class="evidence"><thead><tr><th>Claim</th><th>Value</th><th>Producer</th></tr></thead><tbody><tr><td>Attempts / verified / withheld</td><td>240 / 216 / 24</td><td>Fabricated template fixture, slide 6</td></tr><tr><td>Verified fraction</td><td>216 / 240 = 90%</td><td>Arithmetic on the fabricated fixture</td></tr><tr><td>Source systems</td><td>12</td><td>Fabricated template narrative</td></tr><tr><td>Old / new cost per run</td><td>$120 / $12</td><td>Fabricated template narrative</td></tr><tr><td>Per-run cost ratio</td><td>10×</td><td>120 / 12, not a monthly comparison</td></tr><tr><td>Coverage by week</td><td>10, 25, 40, 55, 70, 85, 90%</td><td>Fabricated chart array in this file</td></tr></tbody></table><aside><p>Backup only. Every value here is invented. Replace this table with actual producers, dates, filters, denominators and links before giving a factual talk.</p></aside>
+</section>
+</div></div>
+<div id="progress"></div>
+<div id="notes" aria-live="polite"><div class="bar"></div><div class="body"></div></div>
+<button id="fs" type="button" tabindex="-1" aria-label="Fullscreen (F)"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M1 5V1h4M11 1h4v4M15 11v4h-4M5 15H1v-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span>Fullscreen</span></button>
+<script>/*GSAP*/</script>
+<script>
+const slides = [...document.querySelectorAll('.slide')];
+const main = slides.filter(s => !s.hasAttribute('data-backup'));
+const stage = document.getElementById('stage');
+const notes = document.getElementById('notes');
+const bar = notes.querySelector('.bar');
+const body = notes.querySelector('.body');
+const progress = document.getElementById('progress');
+let i = Math.min(Math.max(parseInt(location.hash.slice(1), 10) - 1 || 0, 0), slides.length - 1);
+let t0 = null, slideT0 = null;
+
+const fit = () => {
+  const s = Math.min(innerWidth / 1600, innerHeight / 900);
+  stage.style.transform = `translate(-50%, -50%) scale(${s})`;
+};
+const fmt = ms => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const total = main.reduce((a, s) => a + Number(s.dataset.budget), 0);
+
+const renderBar = () => {
+  const s = slides[i];
+  const backup = s.hasAttribute('data-backup');
+  const label = backup ? `Backup ${slides.indexOf(s) - main.length + 1}` : `Slide ${i + 1} / ${main.length}`;
+  const now = Date.now();
+  const slideMs = slideT0 ? now - slideT0 : 0;
+  const totalMs = t0 ? now - t0 : 0;
+  const budget = Number(s.dataset.budget || 0) * 1000;
+  const over = (a, b) => (b && a > b ? ' class="over"' : '');
+  bar.innerHTML = `<span>${label}</span>` +
+    (budget ? `<span${over(slideMs, budget)}>slide ${fmt(slideMs)} / ${fmt(budget)}</span>` : '') +
+    `<span${over(totalMs, total * 1000)}>total ${fmt(totalMs)} / ${fmt(total * 1000)}</span>` +
+    `<span class="keys">→ next · ← back · N notes · T reset timer · F fullscreen</span>`;
+};
+
+const show = n => {
+  i = Math.min(Math.max(n, 0), slides.length - 1);
+  slides.forEach((s, k) => { s.classList.toggle('active', k === i); s.inert = k !== i; s.setAttribute('aria-hidden', String(k !== i)); });
+  const aside = slides[i].querySelector('aside');
+  body.innerHTML = aside ? aside.innerHTML : '';
+  progress.style.width = `${Math.min(i + 1, main.length) / main.length * 100}%`;
+  history.replaceState(null, '', `#${i + 1}`);
+  slideT0 = t0 ? Date.now() : null;
+  play(slides[i]);
+  renderBar();
+};
+
+// The clock starts on the first move onto a timed slide; an untimed title (budget 0) never starts it.
+const timed = s => Number(s.dataset.budget || 0) > 0;
+const nav = n => {
+  show(n);
+  if (!t0 && timed(slides[i])) { t0 = slideT0 = Date.now(); renderBar(); }
+};
+const go = d => nav(i + d);
+
+addEventListener('keydown', e => {
+  if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); go(1); }
+  else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); go(-1); }
+  else if (e.key === 'Home') nav(0);
+  else if (e.key === 'End') nav(main.length - 1);
+  else if (e.key === 'n' || e.key === 'N') notes.classList.toggle('open');
+  else if (e.key === 't' || e.key === 'T') { t0 = slideT0 = timed(slides[i]) ? Date.now() : null; renderBar(); }
+  else if (e.key === 'f' || e.key === 'F') toggleFullscreen();
+});
+const fsButton = document.getElementById('fs');
+const toggleFullscreen = () => {
+  const action = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  action.catch(() => {
+    fsButton.lastChild.textContent = 'Blocked here: use browser fullscreen';
+    setTimeout(() => { fsButton.lastChild.textContent = 'Fullscreen'; }, 4000);
+  });
+};
+fsButton.addEventListener('click', toggleFullscreen);
+document.getElementById('viewport').addEventListener('click', e => go(e.clientX > innerWidth / 3 ? 1 : -1));
+addEventListener('resize', fit);
+setInterval(renderBar, 1000);
+
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs, parent) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); parent.appendChild(n); return n; };
+// Fabricated fixture: replace data, labels and accessible description together.
+const coverage = [10, 25, 40, 55, 70, 85, 90];
+
+// Clip rect that reveals targets left to right; full width, so a static deck shows everything.
+const reveal = (svg, targets, x, width) => {
+  const id = `clip-${svg.id}`;
+  const clip = el('clipPath', { id }, el('defs', {}, svg));
+  const rect = el('rect', { x, y: -50, width, height: 2000 }, clip);
+  targets.forEach(t => t.setAttribute('clip-path', `url(#${id})`));
+  return rect;
+};
+
+// Title backdrop: the headline series, unlabeled, lower right.
+const titleSvg = document.getElementById('title-line');
+const titleClip = reveal(titleSvg, [el('polyline', { points: coverage.map((v, k) => `${(1000 + 520 * k / (coverage.length - 1)).toFixed(1)},${(860 - 5 * v).toFixed(1)}`).join(' ') }, titleSvg)], 990, 540);
+
+const chartClip = (() => {
+  const svg = document.getElementById('chart');
+  const L = 64, R = 560, T = 20, B = 310;
+  const x = k => L + (R - L) * k / (coverage.length - 1);
+  const y = v => B - (B - T) * v / 100;
+  const g = el('g', { class: 'grid' }, svg);
+  for (const v of [0, 25, 50, 75, 100]) {
+    el('line', { x1: L, x2: R, y1: y(v), y2: y(v) }, g);
+    el('text', { class: 'axis', x: L - 10, y: y(v) + 5, 'text-anchor': 'end' }, svg).textContent = `${v}%`;
+  }
+  for (const k of [0, 2, 4, 6]) el('text', { class: 'axis', x: x(k), y: B + 26, 'text-anchor': 'middle' }, svg).textContent = `W${k + 1}`;
+  const line = el('polyline', { class: 'mesh', points: coverage.map((v, k) => `${x(k)},${y(v)}`).join(' ') }, svg);
+  el('text', { class: 'tag m', x: R + 12, y: y(90) + 6 }, svg).textContent = 'Demo 90%';
+  return reveal(svg, [line], L - 4, R - L + 8);
+})();
+
+// A dot circulating the pipeline: replay, classify, back to explore, then compile and review.
+const pipe = document.querySelector('.pipeline');
+const route = el('path', { d: 'M1212,188 V350 H145 V122 H1212 Z', fill: 'none', stroke: 'none' }, pipe);
+const dot = el('circle', { class: 'dot', r: 10, cx: 1212, cy: 188 }, pipe);
+const nodes = [...pipe.querySelectorAll('.node')].map(g => {
+  const { e, f } = g.transform.baseVal.consolidate().matrix, r = g.querySelector('rect');
+  return { g, x0: e, y0: f, x1: e + r.width.baseVal.value, y1: f + r.height.baseVal.value };
+});
+
+// Motion: one-time builds play on entry in reading order (left to right, top to bottom), one step
+// at a time; recurring processes loop until the slide is left. A slide with a loop keeps its build
+// calm (fades, no count-ups) so the loop is the only thing that keeps moving.
+// Nothing animates under reduced motion or without the built-in GSAP, and the static markup is
+// always the final frame, so a build may only animate from a state back to the authored one.
+const motion = !!window.gsap && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+const GAP = 0.45; // seconds between reading-order steps
+const rise = (tl, targets, at, each) => tl.from(targets, { opacity: 0, y: 18, duration: 0.6, ease: 'power3.out', stagger: each }, at);
+const fade = (tl, targets, at, each) => tl.from(targets, { opacity: 0, duration: 0.6, ease: 'power2.out', stagger: each }, at);
+// Steps are { t: targets, each: stagger within the step, then(at): hook at the step's start, hold: extra seconds }.
+// Returns when the build is done, which is when a slide's loops start.
+const sequence = (tl, steps, calm) => {
+  let at = 0.1;
+  for (const { t, each = 0, then, hold = 0 } of steps) {
+    const n = t ? gsap.utils.toArray(t).length : 0;
+    if (n) (calm ? fade : rise)(tl, t, at, each);
+    then?.(at);
+    at += GAP + each * Math.max(n - 1, 0) + hold;
+  }
+  return at;
+};
+// Counts the first number in a node up from data-from (default 0); its authored text is restored on exit.
+const countUp = (tl, node, at, restore) => {
+  const text = node.textContent, m = text.match(/\d[\d,]*(\.\d+)?/);
+  const to = m ? Number(m[0].replace(/,/g, '')) : 0, from = Number(node.dataset.from || 0);
+  if (!to || to === from) return;
+  const dec = m[1] ? m[1].length - 1 : 0, o = { v: from };
+  const write = () => { node.textContent = text.replace(m[0], o.v.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec })); };
+  restore.push(() => { node.textContent = text; });
+  write();
+  tl.to(o, { v: to, duration: 1.3, ease: 'power2.out', onUpdate: write }, at);
+};
+// Draw on, hold, fade, redraw: faders (labels) appear once the lines finish.
+const drawLoop = (clip, faders, at) => {
+  const width = clip.width.baseVal.value;
+  const tl = gsap.timeline({ repeat: -1, delay: at })
+    .fromTo(clip, { attr: { width: 0 } }, { attr: { width }, duration: 2.2, ease: 'power1.inOut' });
+  if (faders.length) tl.from(faders, { opacity: 0, duration: 0.4 }, '>-0.2');
+  tl.to([...clip.ownerSVGElement.querySelectorAll('[clip-path]'), ...faders], { opacity: 0, duration: 0.6, ease: 'power1.in' }, '+=4');
+};
+
+// Keyed by data-scene. Keep every one-time build under 4 s: the verifier's motion pass waits 5 s.
+const scenes = {
+  title(s, tl) {
+    drawLoop(titleClip, [], sequence(tl, [{ t: s.querySelector('h1') }, { t: s.querySelector('.title-sub') }, { t: s.querySelector('.byline') }], true));
+  },
+  hook(s, tl) {
+    sequence(tl, [{ t: s.querySelectorAll('h1'), each: 0.9 }]);
+  },
+  trio(s, tl, restore) {
+    sequence(tl, [
+      { t: s.querySelector('h2') }, { t: s.querySelector('.context') },
+      { t: s.querySelectorAll('.trio > div'), each: 0.35, then: at => s.querySelectorAll('.trio .num').forEach((n, k) => countUp(tl, n, at + k * 0.35, restore)) },
+      { t: s.querySelector('.fan') },
+    ]);
+  },
+  before(s, tl) {
+    sequence(tl, [{ t: s.querySelector('h2') }, { t: s.querySelectorAll('.before > div'), each: GAP }, { t: s.querySelector('.pull') }]);
+  },
+  pipeline(s, tl, restore) {
+    const q = sel => s.querySelectorAll(`.pipeline ${sel}`);
+    const [learn, repeat] = q('.once'), [explore, compile, review, replay, classify] = q('.node');
+    const [e1, e2, e3, down] = q('.edge:not(.heal)'), heal = q('.heal')[0];
+    const done = sequence(tl, [
+      { t: s.querySelector('h2') },
+      { t: [learn, explore] }, { t: [e1, compile] }, { t: [e2, review] }, { t: [e3, repeat, replay] },
+      { t: [down, classify] }, { t: [heal, q('.heal-label')[0]] },
+    ], true);
+    gsap.to(heal, { strokeDashoffset: -36, duration: 1, ease: 'none', repeat: -1, delay: done });
+    const len = route.getTotalLength(), o = { p: 0 };
+    const step = () => {
+      const pt = route.getPointAtLength(o.p * len);
+      dot.setAttribute('cx', pt.x); dot.setAttribute('cy', pt.y);
+      nodes.forEach(n => n.g.classList.toggle('lit', pt.x >= n.x0 && pt.x <= n.x1 && pt.y >= n.y0 && pt.y <= n.y1));
+    };
+    tl.to(dot, { opacity: 1, duration: 0.3 }, done);
+    gsap.to(o, { p: 1, duration: 7, ease: 'none', repeat: -1, delay: done, onUpdate: step });
+    restore.push(() => nodes.forEach(n => n.g.classList.remove('lit')));
+  },
+  rows(s, tl) {
+    sequence(tl, [{ t: s.querySelector('h2') }, { t: s.querySelectorAll('.rows > div'), each: GAP }]);
+  },
+  results(s, tl) {
+    sequence(tl, [
+      { t: s.querySelector('h2') }, { t: s.querySelector('.when') },
+      { t: s.querySelectorAll('.ledger tr'), each: 0.08 },
+      { t: s.querySelector('.chart-wrap'), then: at => drawLoop(chartClip, [...s.querySelectorAll('.chart .tag')], at) },
+      { t: s.querySelectorAll('.since > span'), each: 0.12 },
+      { t: s.querySelector('.credit') },
+    ], true);
+  },
+  next(s, tl) {
+    sequence(tl, [{ t: s.querySelectorAll('.pair > div'), each: GAP }, { t: s.querySelector('.cta') }]);
+  },
+};
+
+let scene = null;
+function play(s) {
+  scene?.revert();
+  scene = null;
+  const build = motion && scenes[s.dataset.scene];
+  if (!build) return;
+  scene = gsap.context(() => {
+    const restore = [];
+    build(s, gsap.timeline(), restore);
+    return () => restore.forEach(f => f());
+  }, s);
+}
+
+fit();
+show(i);
+</script>
+</body>
+</html>
