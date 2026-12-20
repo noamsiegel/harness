@@ -21,9 +21,13 @@ export function locate(beats: ReviewBeat[], t: number) {
   const index = beat.sentences.findIndex(s => t >= s.start && t <= s.end);
   return { beat, sentence: index < 0 ? null : index + 1, text: index < 0 ? "" : beat.sentences[index]!.text };
 }
+/** Display order of marks: the instruction rows and the page's mark list share it, so row k is byTime(marks)[k]. */
+export function byTime(marks: ReviewMark[]) {
+  return [...marks].sort((a, b) => a.t - b.t);
+}
 /** One copyable instruction; each mark maps straight back to a video.json beat and narration entry. */
 export function reviewInstruction(data: Pick<ReviewData, "video" | "sha256" | "beats" | "chapters">, marks: ReviewMark[]) {
-  const rows = [...marks].sort((a, b) => a.t - b.t).map((mark, i) => {
+  const rows = byTime(marks).map((mark, i) => {
     const at = locate(data.beats, mark.t), chapter = data.chapters.find(c => c.id === at.beat?.chapter);
     const where = at.beat ? `beat ${at.beat.id} (chapter "${chapter?.title ?? at.beat.chapter}"), ${at.sentence === null ? "hold between sentences" : `sentence ${at.sentence}: "${at.text}"`}` : "no beat";
     return `${i + 1}. ${clock(mark.t)} - ${where}\n   Note: ${mark.note.trim() || "(no note)"}`;
@@ -70,6 +74,7 @@ kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-radius:
 const data = ${payload};
 ${clock.toString()}
 ${locate.toString()}
+${byTime.toString()}
 ${reviewInstruction.toString()}
 const video = document.getElementById("video"), track = document.getElementById("track"), list = document.getElementById("marks");
 const key = "create-video-review:" + data.sha256;
@@ -90,7 +95,7 @@ function save() {
   localStorage.setItem(key, JSON.stringify(marks));
   for (const pin of pins) pin.remove();
   pins = marks.map(mark => place("pin", mark.t));
-  list.replaceChildren(...[...marks].sort((a, b) => a.t - b.t).map(mark => {
+  list.replaceChildren(...byTime(marks).map(mark => {
     const at = locate(data.beats, mark.t), li = document.createElement("li"), row = document.createElement("div"), seek = document.createElement("button"), remove = document.createElement("button"), note = document.createElement("textarea"), where = document.createElement("span");
     row.className = "row";
     seek.type = remove.type = "button"; seek.textContent = clock(mark.t); seek.onclick = () => { video.currentTime = mark.t; };
@@ -112,7 +117,8 @@ function now() {
   document.getElementById("now-text").textContent = at.text ? "\\u201c" + at.text + "\\u201d" : "";
   document.getElementById("now-board").textContent = at.beat ? "Storyboard: " + at.beat.storyboard : "";
 }
-function mark() { const t = Math.round(video.currentTime * 10) / 10; video.pause(); marks.push({ t, note: "" }); save(); list.querySelector("li:last-child textarea")?.focus(); }
+// A mark earlier than existing ones lands mid-list: focus its own row, never the last one.
+function mark() { const entry = { t: Math.round(video.currentTime * 10) / 10, note: "" }; video.pause(); marks.push(entry); save(); list.children[byTime(marks).indexOf(entry)]?.querySelector("textarea")?.focus(); }
 video.addEventListener("timeupdate", now); video.addEventListener("seeked", now);
 track.addEventListener("click", event => { const box = track.getBoundingClientRect(); video.currentTime = data.total * (event.clientX - box.left) / box.width; });
 document.getElementById("mark").onclick = mark;
