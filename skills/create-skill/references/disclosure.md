@@ -27,7 +27,7 @@ In this library, `bun scripts/check.ts --write` regenerates each marketplace ent
 
 ## Installation-specific additions
 
-A private repository may contain `local/<public-skill-name>/instructions.md` and supporting files. The installer composes one installed directory containing the unchanged public files and that private directory as `local/`. Private additions do not replace public files, create a second skill name or duplicate portable facts. Every harness sees the same composition.
+A private repository may keep `instructions.md` and supporting files in an installer-configured add-on directory, for example `skills/local/<public-skill-name>/`. The installer composes one installed directory containing the unchanged public files and that private directory as `local/`. Private additions do not replace public files, create a second skill name or duplicate portable facts. Every harness sees the same composition.
 
 The standard sentence in public `SKILL.md` files is:
 
