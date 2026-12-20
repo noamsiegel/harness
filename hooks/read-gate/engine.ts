@@ -11,6 +11,13 @@ export type Decision = { allowed: boolean; reason?: string; gates: string[]; req
 const hash = (text: string) => createHash("sha256").update(text).digest("hex");
 const key = (scope: Scope) => JSON.stringify([scope.session, scope.agent]);
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
+const ompPlaceholder = /\$\$(?:[A-Z0-9]{1,32}_)?[A-Z0-9]{12}(?::[ULCM])?\$\$/;
+function deliveredLine(line: string, delivered: string | undefined): boolean {
+  if (delivered === line) return true;
+  if (!delivered?.includes("$$")) return false;
+  const parts = delivered.split(ompPlaceholder);
+  return parts.length > 1 && new RegExp("^" + parts.map(part => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".+") + "$").test(line);
+}
 export const sideEffect = (action: Action) => !/^(read|grep|glob|find|web_search|Read|Glob|Grep|WebSearch)$/i.test(action.tool);
 function glob(pattern: string, value: string): boolean {
   return new RegExp("^" + pattern.split("*").map(part => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".*") + "$", "i").test(value);
@@ -54,7 +61,7 @@ export function completeBody(source: string, output: string): boolean {
     if (expected.every((line, index) => {
       const delivered = actual[start + index];
       const unnumbered = delivered?.replace(/^\s*\d+[:|\t→]/, "");
-      return delivered !== undefined && (delivered === line || unnumbered === line || unnumbered?.replace(/^ /, "") === line);
+      return deliveredLine(line, delivered) || deliveredLine(line, unnumbered) || deliveredLine(line, unnumbered?.replace(/^ /, ""));
     })) return true;
   }
   return false;
@@ -76,15 +83,42 @@ export class ReadGate {
   }
   snapshot(scope: Scope): Snapshot { return structuredClone(this.state(scope)); }
   compact(scope: Scope) { this.state(scope).receipts = {}; }
+  private log(scope: Scope, action: Action, decision: Decision): void {
+    mkdirSync(this.stateDir, { recursive: true, mode: 0o700 });
+    appendFileSync(join(this.stateDir, "decisions.jsonl"), JSON.stringify({ time: new Date().toISOString(), session: scope.session, agent: scope.agent, scope: scope.coverage ?? "agent", proof: "body-match", action: action.tool, attempt: hash(JSON.stringify(action)), ...decision }) + "\n", { mode: 0o600 });
+  }
+  private rejectDelivery(scope: Scope, reason: string): false {
+    // Rejected content grants no access; diagnostic-storage failures must not prevent another read.
+    try { this.log(scope, { tool: "read", input: {}, cwd: "" }, { allowed: false, reason: `Read gate ignored delivery: ${reason}`, gates: [], requirements: [], missing: [] }); } catch {}
+    return false;
+  }
   observe(scope: Scope, delivery: { path: string; text: string; successful: boolean; complete: boolean; kind: "read" | "skill" | "search"; pluginRoot?: string }): boolean {
     if (!delivery.successful || !delivery.complete || delivery.kind === "search") return false;
-    const path = realpathSync(delivery.path);
-    const source = readFileSync(path, "utf8");
+    const state = this.state(scope);
+    const redacted = ompPlaceholder.test(delivery.path);
+    let path: string, source: string;
+    try {
+      if (redacted) {
+        const prefix = delivery.path.slice(0, ompPlaceholder.exec(delivery.path)!.index);
+        const directory = dirname(prefix + "_");
+        const deliveredPath = directory === "." ? delivery.path : join(realpathSync(directory), delivery.path.slice(directory.length));
+        const candidates = new Set(this.load().flatMap(gate => gate.requires));
+        for (const skill of state.active) {
+          const local = join(dirname(skill), "local/instructions.md");
+          if (existsSync(local)) candidates.add(realpathSync(local));
+        }
+        const matches = [...candidates].filter(candidate => deliveredLine(candidate, deliveredPath));
+        if (matches.length !== 1) return this.rejectDelivery(scope, matches.length ? "ambiguous redacted source path" : "no requirement matches redacted source path");
+        path = matches[0]!;
+      } else path = realpathSync(delivery.path);
+      source = readFileSync(path, "utf8");
+    } catch {
+      return this.rejectDelivery(scope, "source file could not be resolved or read");
+    }
     // A native skill loader strips frontmatter; ordinary reads do not.
     const rendered = delivery.pluginRoot === undefined ? source : source.replace(/\$\{(?:CLAUDE|OMP)_PLUGIN_ROOT\}/g, () => delivery.pluginRoot!);
     const body = delivery.kind === "skill" ? rendered.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "").trim() : rendered;
-    if (!completeBody(body, delivery.text)) return false;
-    const state = this.state(scope);
+    if (!completeBody(body, delivery.text)) return redacted ? this.rejectDelivery(scope, "redacted source body is incomplete or changed") : false;
     state.receipts[path] = hash(source);
     if (path.endsWith("/SKILL.md")) {
       const candidates = new Set([delivery.path]);
@@ -137,10 +171,7 @@ export class ReadGate {
       const allowed = missing.length === 0 && errors.length === 0;
       const reason = allowed ? undefined : `Read gate blocked ${action.tool}. Read completely before retrying:\n${missing.map(p => `- ${p}`).join("\n")}${errors.length ? `\nInvalid gate declaration:\n${errors.join("\n")}` : ""}\nReading does not grant approval.`;
       const decision = { allowed, reason, gates: gates.map(g => g.id), requirements, missing };
-      if (gates.length) {
-        mkdirSync(this.stateDir, { recursive: true, mode: 0o700 });
-        appendFileSync(join(this.stateDir, "decisions.jsonl"), JSON.stringify({ time: new Date().toISOString(), session: scope.session, agent: scope.agent, scope: scope.coverage ?? "agent", proof: "body-match", action: action.tool, attempt: hash(JSON.stringify(action)), ...decision }) + "\n", { mode: 0o600 });
-      }
+      if (gates.length) this.log(scope, action, decision);
       return decision;
     } catch (error) {
       return { allowed: false, reason: `Read gate failed closed: ${String(error)}`, gates: [], requirements: [], missing: [] };

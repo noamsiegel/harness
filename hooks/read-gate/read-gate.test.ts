@@ -58,6 +58,125 @@ test("complete delivery accepts raw and numbered output, not excerpts or collaps
   ]).toEqual([true, true, false, false, false]);
 });
 
+test("complete host-secret placeholder delivery earns current-file receipts", () => {
+  const f = fixture();
+  const source = "---\ntags: [secretword, (secretword)+.]\n---\nRead the target.\n";
+  writeFileSync(f.policy, source);
+  const tokens = ["$$3P8W5JH1TK2Q$$", "$$3P8W5JH1TK2Q:L$$", "$$GITHUBTOKEN_3P8W5JH1TK2Q$$", ...["U", "L", "C", "M"].map(hint => `$$GITHUBTOKEN_3P8W5JH1TK2Q:${hint}$$`), `$$${"A".repeat(32)}_3P8W5JH1TK2Q:M$$`];
+  const results = tokens.flatMap((token, index) => {
+    const scope = { ...f.scope, agent: `reader-${index}` };
+    const text = source.replaceAll("secretword", () => token);
+    const delivered = index % 2 ? text.trimEnd().split("\n").map((line, i) => `${i + 1}: ${line}`).join("\n") : text;
+    return [f.gate.observe(scope, { ...f.delivery, text: delivered }), f.gate.check(scope, f.action).allowed];
+  });
+  expect(results).toEqual(tokens.flatMap(() => [true, true]));
+});
+
+test("host-secret placeholders cannot hide empty values, changed literals or line structure", () => {
+  const token = "$$3P8W5JH1TK2Q$$";
+  expect([
+    completeBody("tags: []", `tags: [${token}]`),
+    completeBody("tags: [secretword]\nextra line\nRead the target.", `tags: [${token}]\nRead the target.`),
+    completeBody("tags: [secretword]\nRead the target.", `tags: [${token}]\nextra line\nRead the target.`),
+    completeBody("tags: (secretword)+.", `tags: [${token}]+.`),
+    completeBody("prefix secretword suffix", `${token} suffix`),
+    completeBody("prefix secretword suffix", `prefix ${token}`),
+    completeBody("secretword", `${token} suffix`),
+    completeBody("secretword", `prefix ${token}`),
+    completeBody("extra tags: secretword", `tags: ${token}`),
+    completeBody("tags: [secretword] extra", `tags: [${token}]`),
+  ]).toEqual([false, false, false, false, true, true, false, false, false, false]);
+});
+
+test("only strict OMP placeholder shapes are wildcards; other dollar tokens stay literal", () => {
+  const invalid = ["$$foo$$", "$$3P8W5JH1TK2$$", "$$3P8W5JH1TK2QA$$", "$$3p8w5jh1tk2q$$", "$$_3P8W5JH1TK2Q$$", "$$FRIENDLY_NAME_3P8W5JH1TK2Q$$", "$$friendly_3P8W5JH1TK2Q$$", `$$${"A".repeat(33)}_3P8W5JH1TK2Q$$`, "$$3P8W5JH1TK2Q:X$$", "$$3P8W5JH1TK2Q:l$$"];
+  expect(invalid.flatMap(token => [completeBody("tags: secretword", `tags: ${token}`), completeBody(`tags: ${token}`, `tags: ${token}`)])).toEqual(invalid.flatMap(() => [false, true]));
+});
+
+test("OMP redacted home paths earn receipts from unique requirements for plain and URI reads", () => {
+  const f = fixture();
+  const home = join(f.dir, "home/alice.example");
+  mkdirSync(home, { recursive: true });
+  symlinkSync(join(f.dir, "home"), join(f.dir, "alias-home"));
+  const policy = join(home, "policy.md");
+  writeFileSync(policy, f.source);
+  writeFileSync(join(f.dir, "gates.json"), JSON.stringify({ requires: ["home/alice.example/policy.md"], before: [{ tool: "bash", command: "deploy" }] }));
+  const handlers = new Map<string, unknown>();
+  omp({ on: (name: string, handler: unknown) => { handlers.set(name, handler); } }, { roots: [f.dir], stateDir: join(f.dir, "omp-state"), home: f.dir });
+  const ctx = { cwd: f.dir, agent: { id: "parent" }, sessionManager: { getSessionId: () => "session" }, skills: [] };
+  const invoke = (name: string, event: unknown) => { const handler = handlers.get(name); if (typeof handler !== "function") throw new Error("missing handler"); return handler(event, ctx); };
+  const path = join(f.dir, "alias-home/$$HOMEUSER_3P8W5JH1TK2Q:L$$/policy.md");
+  const result: boolean[] = [];
+  for (const [index, input] of [join(f.dir, "alias-home/alice.example/policy.md"), "rule://policy", "skill://sample/policy.md", "rule://policy"].entries()) {
+    ctx.agent.id = `reader-${index}`;
+    const deliveredPath = index === 3 ? "$$3P8W5JH1TK2Q$$/policy.md" : path;
+    result.push(invoke("tool_call", { toolName: "bash", input: f.action.input })?.block === true);
+    invoke("tool_result", { toolName: "read", input: { path: input }, details: index === 2 ? { meta: { source: { type: "path", value: deliveredPath } } } : { resolvedPath: deliveredPath }, content: [{ type: "text", text: f.source.replace("the target", () => "$$3P8W5JH1TK2Q$$") }] });
+    result.push(invoke("tool_call", { toolName: "bash", input: f.action.input })?.block === true);
+  }
+  expect(result).toEqual([true, false, true, false, true, false, true, false]);
+});
+
+test("redacted source paths reject ambiguous, unknown and incomplete deliveries with reasons", () => {
+  const f = fixture();
+  for (const user of ["alice.example", "other.person"]) {
+    const home = join(f.dir, "home", user);
+    mkdirSync(home, { recursive: true });
+    writeFileSync(join(home, "policy.md"), f.source);
+  }
+  const declaration = join(f.dir, "gates.json");
+  writeFileSync(declaration, JSON.stringify({ requires: ["home/alice.example/policy.md", "home/other.person/policy.md"], before: [{ tool: "bash", command: "deploy" }] }));
+  const redacted = join(f.dir, "home/$$3P8W5JH1TK2Q$$/policy.md");
+  const result = [f.gate.observe(f.scope, { ...f.delivery, path: redacted }), f.gate.check(f.scope, f.action).allowed];
+  result.push(f.gate.observe(f.scope, { ...f.delivery, path: redacted.replace("policy.md", "unknown.md") }), f.gate.check(f.scope, f.action).allowed);
+  writeFileSync(declaration, JSON.stringify({ requires: ["home/alice.example/policy.md"], before: [{ tool: "bash", command: "deploy" }] }));
+  result.push(f.gate.observe(f.scope, { ...f.delivery, path: redacted, text: "# Safety" }), f.gate.check(f.scope, f.action).allowed);
+  const reasons = readFileSync(join(f.dir, "state/decisions.jsonl"), "utf8").trim().split("\n").map(line => JSON.parse(line)).filter(row => row.action === "read").map(row => row.reason);
+  expect([result, reasons]).toEqual([[false, false, false, false, false, false], ["Read gate ignored delivery: ambiguous redacted source path", "Read gate ignored delivery: no requirement matches redacted source path", "Read gate ignored delivery: redacted source body is incomplete or changed"]]);
+});
+
+test("failed delivery path resolution logs rejection without poisoning reads or later receipts", () => {
+  const f = fixture();
+  const handlers = new Map<string, unknown>();
+  const stateDir = join(f.dir, "omp-state");
+  omp({ on: (name: string, handler: unknown) => { handlers.set(name, handler); } }, { roots: [f.dir], stateDir, home: f.dir });
+  const ctx = { cwd: f.dir, agent: { id: "parent" }, sessionManager: { getSessionId: () => "session" }, skills: [] };
+  const invoke = (name: string, event: unknown) => { const handler = handlers.get(name); if (typeof handler !== "function") throw new Error("missing handler"); return handler(event, ctx); };
+  const delivery = { toolName: "read", input: { path: f.policy }, content: [{ type: "text", text: f.source }] };
+  invoke("tool_result", { ...delivery, details: { resolvedPath: f.policy + ".missing" } });
+  const result = [
+    invoke("tool_call", { toolName: "read", input: { path: f.policy } })?.block === true,
+    invoke("tool_call", { toolName: "bash", input: { command: "echo safe" } })?.block === true,
+    invoke("tool_call", { toolName: "bash", input: f.action.input })?.block === true,
+  ];
+  invoke("tool_result", { ...delivery, details: { resolvedPath: f.policy } });
+  result.push(invoke("tool_call", { toolName: "bash", input: f.action.input })?.block === true);
+  const rows = readFileSync(join(stateDir, "decisions.jsonl"), "utf8").trim().split("\n").map(line => JSON.parse(line));
+  omp({ on: (name: string, handler: unknown) => { handlers.set(name, handler); } }, { roots: [f.dir], stateDir: f.policy, home: f.dir });
+  invoke("tool_result", { ...delivery, details: { resolvedPath: f.policy + ".missing" } });
+  result.push(invoke("tool_call", { toolName: "read", input: { path: f.policy } })?.block === true);
+  const skillHandler = handlers.get("message_end");
+  if (typeof skillHandler !== "function") throw new Error("missing handler");
+  const missing = f.policy + ".missing";
+  skillHandler({ message: { role: "custom", customType: "skill-prompt", details: { path: missing }, content: f.source } }, { ...ctx, skills: [{ filePath: missing }] });
+  result.push(invoke("tool_call", { toolName: "read", input: { path: f.policy } })?.block === true);
+  expect([result, rows.find(row => row.action === "read")?.reason]).toEqual([[false, false, true, false, false, false], "Read gate ignored delivery: source file could not be resolved or read"]);
+});
+
+test("redacted paths resolve active private instructions without a gate declaration", () => {
+  const f = fixture();
+  const skill = join(f.dir, "home/alice.example/sample");
+  mkdirSync(join(skill, "local"), { recursive: true });
+  const path = join(skill, "SKILL.md");
+  writeFileSync(path, "# Sample\n");
+  writeFileSync(join(skill, "local/instructions.md"), f.source);
+  f.gate.observe(f.scope, { ...f.delivery, path, text: "# Sample\n" });
+  const action = { ...f.action, tool: "write" };
+  const before = f.gate.check(f.scope, action).allowed;
+  const received = f.gate.observe(f.scope, { ...f.delivery, path: join(f.dir, "home/$$3P8W5JH1TK2Q$$/sample/local/instructions.md") });
+  expect([before, received, f.gate.check(f.scope, action).allowed]).toEqual([false, true, true]);
+});
+
 test("malformed requirements and escaped paths deny only their declared action", () => {
   const f = fixture();
   const result: boolean[] = [];

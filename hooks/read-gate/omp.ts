@@ -59,8 +59,7 @@ export default function readGate(pi: API, options: Options = {}): void {
       if (typeof path !== "string") return;
       const partial = details.truncation?.truncated || details.truncated || details.isDirectory || details.kind === "url";
       const pluginRoot = typeof event.input.path === "string" && event.input.path.startsWith("skill://") ? ctx.skills?.find(s => s.filePath === path)?.pluginRoot : undefined;
-      engine.observe(scope, { path, text: (event.content ?? []).filter(p => p.type === "text").map(p => p.text ?? "").join("\n"), successful: true, complete: !partial, kind: "read", pluginRoot });
-      persist(engine, scope);
+      if (engine.observe(scope, { path, text: (event.content ?? []).filter(p => p.type === "text").map(p => p.text ?? "").join("\n"), successful: true, complete: !partial, kind: "read", pluginRoot })) persist(engine, scope);
     } catch (error) {
       const { id } = current(ctx);
       poisoned.set(id, `Read gate failed closed while recording delivery: ${String(error)}`);
@@ -75,8 +74,7 @@ export default function readGate(pi: API, options: Options = {}): void {
       if (typeof path !== "string" || !(ctx.skills ?? []).some(s => s.filePath === path)) return;
       const text = typeof message.content === "string" ? message.content : message.content.filter(p => p.type === "text").map(p => p.text ?? "").join("\n");
       const { engine, scope } = current(ctx);
-      engine.observe(scope, { path, text, successful: true, complete: true, kind: "skill", pluginRoot: ctx.skills?.find(s => s.filePath === path)?.pluginRoot });
-      persist(engine, scope);
+      if (engine.observe(scope, { path, text, successful: true, complete: true, kind: "skill", pluginRoot: ctx.skills?.find(s => s.filePath === path)?.pluginRoot })) persist(engine, scope);
     } catch (error) { poisoned.set(current(ctx).id, `Read gate failed closed: ${String(error)}`); }
   });
   for (const name of ["session_compact", "session_clear", "session_branch", "session_tree"] as const) pi.on(name, (_event, ctx) => {

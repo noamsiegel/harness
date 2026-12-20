@@ -7,6 +7,8 @@ The [progressive-disclosure contract](../../skills/create-skill/references/discl
 The root `package.json` declares `omp.extensions: ["./hooks/read-gate/omp.ts"]`, so installing the `harness` marketplace bundle loads the extension on the next session startup. Adding an extension requires restarting the session, not merely reloading skills.
 
 Successful complete `read` results for `skill://<name>/<file>`, `rule://<name>` and plain paths qualify only when producer metadata resolves the actual file. Metadata uses `details.resolvedPath` or a path-valued `details.meta.source`. An excerpt or truncated result never qualifies. Use the host's full raw-read selector when its preview is incomplete.
+Host secret placeholders count as delivered content when each strict OMP placeholder replaces non-empty text on the same source line and all surrounding text matches exactly.
+Redacted producer paths qualify only when they match exactly one known requirement or active private-instructions path and its current complete body; unresolved, ambiguous or unreadable deliveries are logged without recording a receipt or poisoning later reads.
 
 Native slash skill loads qualify through the host's `skill-prompt` custom message with its trusted `details.path` and delivered content. A user-written message cannot supply that provenance.
 
