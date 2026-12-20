@@ -20,6 +20,21 @@ For instruction authoring, read the progressive-disclosure contract in the insta
 - Read the whole affected flow before simplifying. Enumerate callers before editing; fix a shared cause in shared code, not only the reported caller.
 - Ship the smallest runnable regression check for a branch, loop, parser, money or authentication logic. A focused test or assert-based check suffices; trivial one-liners need none.
 
+## Agent-first interfaces
+
+Design every interface we build for agent consumers: CLIs, HTTP/JSON APIs, tool schemas and generated docs. Follow these adaptations of [Kun Chen's AXI](https://axi.md/); `create-cli` owns CLI implementation guidance.
+
+1. **Token-efficient output:** JSON is the default; TOON is optional, never the default. Remove noise before changing serialization.
+2. **Minimal default schemas:** Return only decision-relevant fields; make extra fields and detail explicit.
+3. **Content truncation:** Mark previews with original size and a full-content escape; expose pagination and never imply partial data is complete.
+4. **Pre-computed aggregates:** Supply authoritative totals, returned counts and cheap useful status summaries; identify unavailable totals rather than guessing.
+5. **Definitive empty states:** Return an explicit successful zero with its scope, distinct from failure or unavailable data.
+6. **Structured failures and safe mutations:** Use stable error codes, actionable recovery and nonzero CLI exits or appropriate HTTP status; make mutations idempotent, reject unknown parameters before effects and never prompt interactively. Noninteractive does not mean authorized.
+7. **Ambient context:** Offer only opt-in, compact, relevant session context; derive schemas and generated docs from their owning contract, with a drift check.
+8. **Content first:** Bare commands and entry views return useful safe state, not a manual or a mutation; missing context gets an actionable structured failure.
+9. **Contextual disclosure:** Include relevant next-step commands or API/tool operations with carried-forward scope; omit hints when the answer is self-contained.
+10. **Consistent discovery:** Provide concise command help and equivalent discoverable API/tool schemas, including inputs, defaults, errors and examples, without credentials or effects.
+
 ## Root first
 
 - For fixes and designs, rank by affected users, accounts or money. Group failures by shared cause.

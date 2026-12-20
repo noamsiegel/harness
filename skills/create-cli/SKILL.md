@@ -9,7 +9,7 @@ compatibility: Requires Bun and TypeScript support in the target project.
 
 If local/instructions.md exists beside this file, read it before acting; it holds this installation's private rules.
 
-Write the smallest CLI that satisfies the real commands and callers. Preserve an existing project's conventions before introducing new ones.
+Write the smallest CLI that satisfies the real commands and callers. AXI is the output contract, with JSON as the default and TOON optional. Read [the CLI contract](references/axi.md) before changing output, discovery or errors. Preserve existing callers through an explicit migration, not a silent format change.
 
 ## 1. Find the existing contract
 
@@ -24,17 +24,19 @@ Write the smallest CLI that satisfies the real commands and callers. Preserve an
 - Prefer the standard library and installed dependencies. Manual parsing is fine for a small command surface; use an existing parser when subcommands or option semantics justify it.
 - Keep argument handling, the operation, and output distinguishable, but do not create one-use factories or framework scaffolding.
 - Keep script execution and imports separate when tests need to import logic. Do not contact services or mutate state merely by importing a module.
+- Consider upstream `axi-sdk-js` before writing shared AXI plumbing. Use its small reusable exports where they fit; its TOON-first dispatcher is not a JSON-default implementation. See [SDK boundaries](references/axi.md#sdk-boundaries).
 
 ## 3. Make the command predictable
 
-- Provide useful `--help` with syntax, options, defaults, examples, and failure behavior. Help must not require credentials or perform the operation.
-- Reject unknown options, missing values, invalid combinations, and malformed input before side effects. Support `--` before positional values that start with a hyphen when relevant.
+- Bare invocation returns compact, safe live state and relevant next steps, not help or a mutation. Missing context produces a structured error; `--help` remains available without credentials or effects.
+- Provide concise per-subcommand `--help`: syntax, required arguments, options, defaults, examples and failure behavior.
+- Reject unknown commands, options and surplus arguments, missing values, invalid combinations and malformed input before dependency calls or effects. Usage errors include the valid inputs or a targeted replacement. Support `--` before hyphen-prefixed positional values when relevant.
 - Accept relative paths against a documented working directory. Emit absolute paths when returning created or resolved files.
-- Use JSON by default for data commands. Offer `--no-json` for human-readable output when useful. Honor an existing CLI's output contract when extending it.
-- Keep stdout exclusively for the requested result. Put diagnostics and progress on stderr; never mix logs, terminal colors, or spinners into JSON.
-- Keep output ordering stable where order has no domain meaning. Document whether multiple results are one JSON value or a stream of JSON lines; do not switch implicitly.
-- Exit zero on success and nonzero on failure. Keep usage failures distinguishable from operation failures if callers need that distinction. Do not swallow errors or return an empty success result after failure.
-- Make automation paths noninteractive. Missing required input fails with an actionable message instead of waiting for a prompt. Do not treat noninteractive mode as authorization.
+- Emit one documented JSON value by default; offer TOON only through explicit selection. JSON Lines requires an explicit streaming contract. Keep ordering stable where order has no domain meaning.
+- Put structured success and error records on stdout; reserve stderr for optional debug/progress diagnostics. AXI puts recoverable failures where result-reading agents can consume them. Never mix logs, colors or spinners into structured output, or expose raw dependency responses.
+- Use minimal list fields, authoritative total and returned counts, explicit scoped empty success, marked text previews with original size and a full escape, and actionable next-step hints. See the reference for unavailable totals and pagination.
+- Exit 0 for success, empty results and already-satisfied idempotent mutations; 2 for usage failures; 1 for operation failures. Errors include a stable code, redacted message and actionable recovery, never a success payload.
+- Never prompt, including through wrapped dependencies. Missing required input fails immediately. Noninteractive execution is not authorization.
 
 ## 4. Bound configuration and mutations
 
@@ -50,11 +52,14 @@ Use `bun:test` alongside nontrivial parsing and operation logic. Keep tests offl
 
 Cover the smallest set that catches consumer-visible mistakes:
 
-- One successful invocation with exact output and exit status.
-- Invalid input rejected before any effect.
-- An operation failure producing a nonzero status and no success payload.
-- JSON stdout remaining parseable when diagnostics are emitted.
-- Configuration precedence or path resolution when the command implements them.
+- A successful bare invocation returning useful read-only state, plus credential-free top-level and subcommand help.
+- Success, explicit scoped zero and already-satisfied mutation: exact JSON stdout and exit 0.
+- Unknown flags/commands/surplus arguments and invalid values: structured usage error, exit 2 and no dependency call or effect.
+- Operation failure: stable error code and recovery on stdout, exit 1 and no success payload; stderr diagnostics cannot corrupt JSON.
+- Minimal list projection, returned versus authoritative total, pagination and unavailable-total semantics.
+- Text exactly at and beyond the preview limit: original size, truncation marker, conditional full-content hint and complete retrieval.
+- Relevant scope-preserving next steps, and their omission when self-contained.
+- Configuration precedence or path resolution when implemented.
 
 Run the focused tests and strict type check supported by the project. Exercise help and one representative invocation after the final edit. Report commands and observed results; unexercised integrations remain unverified.
 
@@ -64,4 +69,4 @@ Return the command, usage example, changed files, and verification evidence. Exp
 
 ## Credits
 
-Adapted from Daniel Miessler's [CLI-authoring skill](https://github.com/danielmiessler/Personal_AI_Infrastructure/tree/fec59c253b0a030919263f9a08f7477f388dba4c/Packs/pai-createcli-skill/src/skills/CreateCLI). The linked revision is a verified historical source snapshot, not a proven installation revision. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the upstream MIT license. Repository modifications are covered by [LICENSE](LICENSE).
+Output guidance adapts [Kun Chen's AXI](https://axi.md/), with a deliberate JSON-default policy; see [the reference](references/axi.md#sources) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for provenance and license. Authoring guidance also adapts Daniel Miessler's [CLI-authoring skill](https://github.com/danielmiessler/Personal_AI_Infrastructure/tree/fec59c253b0a030919263f9a08f7477f388dba4c/Packs/pai-createcli-skill/src/skills/CreateCLI); that historical snapshot is not a proven installation revision. Repository modifications are covered by [LICENSE](LICENSE).
