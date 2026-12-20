@@ -1,7 +1,7 @@
 ---
 format: 1
 name: oncall
-kind: bot
+kind: recurring
 mission: Keep production issues actionable with evidence and explicit ownership.
 routines:
   - Read duty scope; triage 3 of 25 incidents; draft tracker actions and handoff.
@@ -73,7 +73,7 @@ Use a local Now/Remember file outside this definition, with one writer and at mo
 
 ## Harness wiring
 
-Follow the shared [wiring contract](../../skills/create-agent/references/bot-format.md#harness-wiring); add no runner service.
+Follow the shared [wiring contract](../../skills/create-bot/references/bot-format.md#harness-wiring); add no runner service.
 
 - OMP: map the daily cron to an available scheduler and source events through installed trusted subscriptions or session wakes, with exact scope filters.
 - Claude Code: use supported scheduled tasks; hooks cover only supported lifecycle events. External observability and tracker events require an authorized trusted integration.

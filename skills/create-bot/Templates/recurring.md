@@ -1,7 +1,7 @@
 ---
 format: 1
 name: example-bot
-kind: bot
+kind: recurring
 mission: Keep a sample service's incident queue actionable.
 routines:
   - Review 3 of 25 scoped incidents and draft evidence-backed dispositions.
@@ -32,7 +32,7 @@ memory:
   storage: local
 ---
 
-# Example Bot
+# Example recurring bot
 
 ## Mission
 

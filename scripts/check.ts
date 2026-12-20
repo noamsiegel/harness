@@ -97,7 +97,7 @@ function checkBot(source: string, name: string, skills: string[], fail: (message
   if (metadata.format !== 1) { fail("bot format must be integer 1; unsupported versions are not loaded"); return; }
   if (!nonempty(metadata.name) || metadata.name.length > 64 || !slug.test(metadata.name)) fail("bot name must be a lowercase slug of at most 64 characters");
   if (metadata.name !== name) fail("bot name must match directory");
-  if (metadata.kind !== "bot" && metadata.kind !== "project") fail("bot kind must be bot or project");
+  if (metadata.kind !== "recurring" && metadata.kind !== "project") fail("bot kind must be recurring or project");
   if (!nonempty(metadata.mission)) fail("bot mission must be a nonempty string");
   if ("routines" in metadata && (!Array.isArray(metadata.routines) || metadata.routines.some(value => !nonempty(value) || /[\r\n\v\f\u0085\u2028\u2029]/u.test(value)))) fail("bot routines must be an array of nonempty one-line strings");
   if (mapping(metadata.triggers, ["schedules", "events"], "bot triggers")) {
@@ -117,7 +117,7 @@ function checkBot(source: string, name: string, skills: string[], fail: (message
       if (!nonempty(event.source)) fail("bot event.source must be a nonempty string");
       if (!record(event.filter) || !Object.keys(event.filter).length || Object.entries(event.filter).some(([key, value]) => !key.trim() || !nonempty(value))) fail("bot event.filter must be a nonempty map of nonempty strings");
     }
-    if (metadata.kind === "bot" && Array.isArray(schedules) && Array.isArray(events) && !schedules.length && !events.length) fail("bot triggers require at least one schedule or event");
+    if (metadata.kind === "recurring" && Array.isArray(schedules) && Array.isArray(events) && !schedules.length && !events.length) fail("bot triggers require at least one schedule or event");
   }
   if (!Array.isArray(metadata.skills) || !metadata.skills.length) fail("bot skills must be a nonempty array");
   else for (const skill of metadata.skills) {

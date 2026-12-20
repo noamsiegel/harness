@@ -188,7 +188,7 @@ test("valid standalone skill, spec boundaries, heading slugs, code fences and ow
 }));
 
 const botMetadata = {
-  format: 1, name: "example", kind: "bot", mission: "Keep the example service reliable.",
+  format: 1, name: "example", kind: "recurring", mission: "Keep the example service reliable.",
   triggers: { schedules: [{ cron: "0 9 * * 1-5", timezone: "Etc/UTC" }], events: [{ source: "issue-tracker", filter: { queue: "production" } }] },
   skills: [{ name: "demo" }],
   escalation: ["Request approval before production writes."],
@@ -232,6 +232,7 @@ for (const [label, patch, message] of [
   ["invalid name", { name: "Bad--Name" }, "bot name must be"],
   ["mismatched name", { name: "different" }, "bot name must match directory"],
   ["invalid kind", { kind: "service" }, "bot kind must be"],
+  ["legacy kind", { kind: "bot" }, "bot kind must be recurring or project"],
   ["empty mission", { mission: " " }, "bot mission must be"],
   ["non-string mission", { mission: [] }, "bot mission must be"],
   ["triggers scalar", { triggers: "daily" }, "bot triggers must"],
@@ -316,7 +317,7 @@ test("bot Markdown links, anchors and repository boundary", () => withBot(async 
   expect((await checkRepo(root)).failures).toEqual([]);
 }));
 
-test("manual Project and explicit third-party skill are accepted", () => withBot(async root => {
+test("manual project bot and explicit third-party skill are accepted", () => withBot(async root => {
   await writeFile(join(root, "bots/example/BOT.md"), bot({
     ...botMetadata, kind: "project", triggers: { schedules: [], events: [] },
     skills: [{ name: "vendor-skill", external: true, source: "https://example.com/skill" }],
@@ -328,9 +329,9 @@ test("manual Project and explicit third-party skill are accepted", () => withBot
   }
 }));
 
-for (const template of ["bot", "project"]) {
-  test(`create-agent ${template} template follows the published schema`, () => fixture(async root => {
-    const source = await readFile(new URL(`../skills/create-agent/Templates/${template}.md`, import.meta.url), "utf8");
+for (const template of ["recurring", "project"]) {
+  test(`create-bot ${template} template follows the published schema`, () => fixture(async root => {
+    const source = await readFile(new URL(`../skills/create-bot/Templates/${template}.md`, import.meta.url), "utf8");
     const metadata = Bun.YAML.parse(/^---\n([\s\S]*?)\n---/.exec(source)![1]!) as { name: string; skills: { name: string }[] };
     await mkdir(join(root, "bots", metadata.name), { recursive: true });
     await writeFile(join(root, "bots", metadata.name, "BOT.md"), source);

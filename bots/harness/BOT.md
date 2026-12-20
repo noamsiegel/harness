@@ -1,7 +1,7 @@
 ---
 format: 1
 name: harness
-kind: bot
+kind: recurring
 mission: Keep agent tooling reliable by fixing recurring friction.
 routines:
   - Triage 20 reports; fix one shared cause; verify and draft dispositions.
@@ -73,7 +73,7 @@ Use a local Now/Remember file outside this definition, at most 2200 Unicode char
 
 ## Harness wiring
 
-Follow the shared [wiring contract](../../skills/create-agent/references/bot-format.md#harness-wiring), with no runner service.
+Follow the shared [wiring contract](../../skills/create-bot/references/bot-format.md#harness-wiring), with no runner service.
 
 - OMP: map schedules using an installed host scheduler, and queue arrivals through an available trusted event subscription or session wake. Optional integrations must expose their actual schema.
 - Claude Code: map the schedule to supported scheduled tasks; use hooks only for supported lifecycle events. External queue arrivals need a trusted integration and exact filters.

@@ -37,12 +37,12 @@
       ]
     },
     {
-      "name": "create-agent",
+      "name": "create-bot",
       "source": "./",
       "strict": false,
-      "description": "Define bots and project agents in a portable BOT.md: mission, triggers, skills, escalation, feedback loop and memory contract.",
+      "description": "Create recurring and project bots in a portable BOT.md, or make this session an existing bot.",
       "skills": [
-        "./skills/create-agent",
+        "./skills/create-bot",
         "./skills/create-skill",
         "./skills/improve-codebase-documentation"
       ]

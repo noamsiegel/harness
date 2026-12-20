@@ -1,6 +1,6 @@
 # Maintain skills from observed use
 
-Keep the collector and lifecycle policy with skill maintenance. Use an existing agent's feedback loop to run the review, not a second maintenance skill or daemon.
+Keep the collector and lifecycle policy with skill maintenance. Use an existing bot's feedback loop to run the review, not a second maintenance skill or daemon.
 
 ## Collect a local baseline
 

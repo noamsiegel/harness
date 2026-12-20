@@ -120,7 +120,7 @@ Design every interface we build for agent consumers: CLIs, HTTP/JSON APIs, tool 
 
 ## Model changes
 
-- When a model changes, inventory model-specific workarounds, unmeasured tuning constants and old-model pins in project or agent overrides.
+- When a model changes, inventory model-specific workarounds, unmeasured tuning constants and old-model pins in project or bot overrides.
 - Propose removing obsolete workarounds through the required approval gates, a few at a time. Name each guarded failure and arrange a follow-up check for its return; restore a workaround only on observed regression, preferring an enforceable code guard over prose.
 - Preserve hard invariants for approvals, secrets, production data and trust-boundary validation. A model upgrade is not evidence that safety controls are unnecessary.
 

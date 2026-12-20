@@ -21,7 +21,7 @@ Each linked `SKILL.md` owns its instructions, requirements and credits.
 | Skill | Purpose |
 | --- | --- |
 | [fix-bug](skills/fix-bug/SKILL.md) | Diagnose failures and deliver root fixes with prevention and measured verification. |
-| [create-agent](skills/create-agent/SKILL.md) | Define portable bots and project agents. |
+| [create-bot](skills/create-bot/SKILL.md) | Define portable recurring and project bots. |
 | [create-artifact](skills/create-artifact/SKILL.md) | Build review forms and sandboxed HTML/JS pages. |
 | [create-cli](skills/create-cli/SKILL.md) | Build TypeScript CLIs with Bun and script-friendly output. |
 | [create-presentation](skills/create-presentation/SKILL.md) | Build offline HTML decks, timed scripts and Q&A. |
@@ -47,9 +47,9 @@ Tool setup: [artifacts](skills/create-artifact/Tools/README.md), [presentations]
 
 ## Bots
 
-Portable `BOT.md` definitions cover mission, triggers, skills, escalation, feedback and memory. Pilots: [harness](bots/harness/BOT.md), [host-perf](bots/host-perf/BOT.md), [oncall](bots/oncall/BOT.md).
+Portable `BOT.md` definitions cover mission, triggers, skills, escalation, feedback and memory. Recurring bots run ongoing missions; project bots end after acceptance. Pilots: [harness](bots/harness/BOT.md), [host-perf](bots/host-perf/BOT.md), [oncall](bots/oncall/BOT.md).
 
-No runner service is included. Follow [create-agent's wiring contract](skills/create-agent/references/bot-format.md#harness-wiring); activation requires approval, and unsupported triggers stay disabled.
+No runner service is included. Follow [create-bot's wiring contract](skills/create-bot/references/bot-format.md#harness-wiring); activation requires approval, and unsupported triggers stay disabled.
 
 ## Lifecycles
 

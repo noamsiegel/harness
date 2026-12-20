@@ -1,7 +1,7 @@
 ---
 format: 1
 name: host-perf
-kind: bot
+kind: recurring
 mission: Keep an authorized host responsive by fixing measured resource bottlenecks.
 routines:
   - Read sampler evidence; diagnose one producer; propose and measure one root fix.
@@ -68,7 +68,7 @@ Keep one local Now/Remember writer and at most 2200 Unicode characters across th
 
 ## Harness wiring
 
-Use the shared [wiring contract](../../skills/create-agent/references/bot-format.md#harness-wiring). This definition installs neither a sampler nor a runner service.
+Use the shared [wiring contract](../../skills/create-bot/references/bot-format.md#harness-wiring). This definition installs neither a sampler nor a runner service.
 
 - OMP: use an available host scheduler and authenticated sampler-event integration; a generic session wake is not evidence of source identity.
 - Claude Code: use supported scheduled tasks, with hooks only for supported lifecycle events. A sampler event needs a separately authorized trusted source mapping.

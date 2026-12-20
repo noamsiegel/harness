@@ -27,7 +27,7 @@ memory:
   storage: local
 ---
 
-# Example Project
+# Example project bot
 
 ## Mission
 
@@ -39,7 +39,7 @@ One repository and the affected build flow. Complete when the regression check r
 
 ## Routine
 
-Read the failing job's log, trace its producer and callers, challenge the hypothesis, implement the shared fix and run only affected checks. Follow the repository's publication gates. After acceptance, archive the evidence, clear completed Now keys and disable this Project's authorized triggers, if any were added locally.
+Read the failing job's log, trace its producer and callers, challenge the hypothesis, implement the shared fix and run only affected checks. Follow the repository's publication gates. After acceptance, archive the evidence, clear completed Now keys and disable this project bot's authorized triggers, if any were added locally.
 
 ## Escalation
 
@@ -55,8 +55,8 @@ Keep Now/Remember in a local state file outside this definition, with keyed line
 
 ## Harness wiring
 
-- OMP: manually invoke the Project; add a host-native wake only with authorization.
+- OMP: manually invoke the project bot; add a host-native wake only with authorization.
 - Claude Code: manually invoke it; a supported hook or scheduled task may wake a blocked verification when approved.
 - Codex: manually invoke it; an available automation may check an outstanding build when approved.
 
-No schedule is required for a Project. Missing host automation means manual invocation, not a new runner service.
+No schedule is required for a project bot. Missing host automation means manual invocation, not a new runner service.
