@@ -3,6 +3,7 @@ import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promi
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { checkRepo } from "./check.ts";
+import { syncRules } from "./check-rules";
 
 async function fixture(run: (root: string) => Promise<void>) {
   const root = await mkdtemp(join(tmpdir(), "lifecycle-check-"));
@@ -12,7 +13,10 @@ async function fixture(run: (root: string) => Promise<void>) {
     await mkdir(join(root, ".claude-plugin"));
     await writeFile(join(root, "skills/demo/SKILL.md"), '---\nname: demo\ndescription: Check an invented lifecycle.\nlicense: MIT\n---\n');
     await writeFile(join(root, "skills/demo/LICENSE"), "MIT");
-    await writeFile(join(root, ".claude-plugin/marketplace.json"), JSON.stringify({ plugins: [{ name: "demo", source: "./", strict: false, skills: ["./skills/demo"] }] }));
+    await writeFile(join(root, ".claude-plugin/marketplace.json"), JSON.stringify({ plugins: [{ name: "harness", source: "./", strict: false, skills: ["./skills"] }, { name: "demo", source: "./", strict: false, skills: ["./skills/demo"] }] }));
+    await mkdir(join(root, "rules"));
+    await writeFile(join(root, "rules/AGENTS.md"), "# Engineering rules\n\nKeep evidence.\n");
+    await syncRules(root, true);
     await copyFile(join(import.meta.dir, "../shared/lifecycle.ts"), join(root, "shared/lifecycle.ts"));
     await copyFile(join(root, "shared/lifecycle.ts"), join(root, "skills/demo/Tools/lifecycle.ts"));
     await writeFile(join(root, "skills/demo/lifecycle.json"), JSON.stringify({ name: "demo", stages: [{ name: "intake", evidence: { title: "text" } }, { name: "done", evidence: { proof: "text" } }] }));
@@ -52,6 +56,7 @@ for (const [name, before, after, pattern] of [
     await mkdir(join(root, "scripts")); await mkdir(join(root, "shared"));
     await copyFile(join(import.meta.dir, "../shared/lifecycle.ts"), join(root, "shared/lifecycle.ts"));
     await copyFile(join(import.meta.dir, "lifecycle.test.ts"), join(root, "scripts/lifecycle.test.ts"));
+    await copyFile(join(import.meta.dir, "check-rules.ts"), join(root, "scripts/check-rules.ts"));
     const source = await readFile(join(import.meta.dir, "check.ts"), "utf8");
     if (!source.includes(before)) throw new Error(`Missing mutation location: ${name}`);
     await writeFile(join(root, "scripts/check.ts"), source.replace(before, after));
