@@ -1,9 +1,12 @@
 """Consumer-visible failure mutations. Run with the verifier's uvx environment."""
+import importlib.util
+import inspect
 import json
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 from playwright.sync_api import sync_playwright
 
@@ -17,8 +20,100 @@ aside,#notes {display:none} #notes.open {display:block;position:fixed;bottom:0}
 <script>addEventListener('keydown',e=>{if(e.key==='n')document.querySelector('#notes').classList.toggle('open')});</script>"""
 
 
+def lifecycle_checks(update):
+    issue = {"slide": 1, "kind": "slide-overflow", "target": "#heading", "rect": {"left": -1}}
+    bad = {"viewport": "1600x900", "complete": True, "errors": [], "failures": [issue]}
+    clean = {**bad, "failures": []}
+    first = update({}, [bad], "one", "a", "2026-01-01")
+    key = first["findings"][0]["id"]
+    assert first["findings"][0]["state"] == "open"
+    # Queue persists when the matching viewport has not been checked.
+    queued = update(first, [{**clean, "viewport": "1024x768"}], "two", "b", "2026-01-02", [key])
+    assert queued["findings"][0]["state"] == "queued", "different viewport resolved finding"
+    recurring = update(queued, [bad], "three", "c", "2026-01-03")
+    assert recurring["findings"][0]["state"] == "recurring"
+    partial = update(recurring, [{**clean, "complete": False}], "four", "d", "2026-01-04")
+    assert partial["findings"][0]["state"] == "recurring", "partial pass resolved finding"
+    errors = update(recurring, [{**clean, "errors": ["runtime error"]}], "four", "d", "2026-01-04")
+    assert errors["findings"][0]["state"] == "recurring", "errored pass resolved finding"
+    same = update(recurring, [clean], "three", "c", "2026-01-03")
+    assert same["findings"][0]["state"] == "recurring", "same check resolved finding"
+    resolved = update(recurring, [clean], "five", "e", "2026-01-05")
+    assert resolved["findings"][0]["state"] == "resolved"
+    returned = update(resolved, [bad], "six", "f", "2026-01-06")
+    assert returned["findings"][0]["state"] == "recurring"
+    motion = update(recurring, [{**clean, "viewport": "1600x900 motion"}], "four", "d", "2026-01-04")
+    assert motion["findings"][0]["state"] == "recurring", "motion/static pass identity mixed"
+
+
+def review_contracts(verifier):
+    spec = importlib.util.spec_from_file_location("verify_deck", verifier)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    with patch.object(sys, "dont_write_bytecode", True):
+        spec.loader.exec_module(module)
+    lifecycle_checks(module.update_findings)
+    source = inspect.getsource(module.update_findings)
+    mutations = [
+        ('old["viewport"] == result["viewport"]', "True"),
+        ('result.get("complete") is True', "True"),
+        ('and not result["errors"]', ""),
+        ('and old["lastSeenCheck"] != check_id', ""),
+    ]
+    for before, after in mutations:
+        namespace = dict(module.__dict__)
+        exec(source.replace(before, after), namespace)
+        try:
+            lifecycle_checks(namespace["update_findings"])
+        except AssertionError:
+            print("PASS lifecycle mutation: " + before)
+        else:
+            raise AssertionError("Lifecycle mutation survived: " + before)
+    registry = {"export": "b" * 64, "previousExport": "a" * 64,
+                "changes": [{"slide": 2, "summary": "New diagram"}]}
+    assert module.declared_changes(registry, "b" * 64, 2) == registry
+    for bad in [{**registry, "export": "stale"}, {**registry, "changes": [{"slide": 3, "summary": "Missing"}]}]:
+        try:
+            module.declared_changes(bad, "b" * 64, 2)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid changed-slide declaration accepted")
+    with tempfile.TemporaryDirectory(prefix="deck-round-") as directory:
+        root = Path(directory)
+        deck, review = root / "deck.html", root / "review.html"
+        deck.write_text(BASE.replace("CONTENT", ""))
+        registry["changes"] = [{"slide": 1, "summary": "First </script> change"}, {"slide": 2, "summary": "Second"}]
+        module.write_round_review(review, deck, registry)
+        assert review.read_text().count("</script>") == 1, "change summary escaped its script"
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            try:
+                page = browser.new_page()
+                page.goto(review.as_uri())
+                assert "1/2" in page.locator("#current").inner_text()
+                page.click("#next")
+                assert "2/2" in page.locator("#current").inner_text()
+                assert page.locator("#deck").get_attribute("src").endswith("#2")
+                page.click("#previous")
+                assert "1/2" in page.locator("#current").inner_text()
+            finally:
+                browser.close()
+        original = module.run_pass
+        def changed_during_check(*args):
+            result = original(*args)
+            deck.write_text(deck.read_text() + "\n<!-- changed -->")
+            return result
+        with patch.object(module, "run_pass", changed_during_check), patch.object(sys, "argv", [
+                str(verifier), str(deck), "--output", str(root / "verification"), "--viewports", "1600x900", "--motion-wait", "0"]):
+            assert module.main() == 1, "deck changes during verification did not fail the gate"
+        report = json.loads((root / "verification/report.json").read_text())
+        assert not report[0]["complete"] and "Deck changed" in report[0]["errors"][0]
+    print("PASS author-declared slide stepper and layout lifecycle")
+
 def main():
     verifier = Path(__file__).with_name("verify-deck.py")
+    review_contracts(verifier)
     cases = [
         ("valid", "", None),
         ("unbroken-text", '<p style="white-space:nowrap">' + "OVERFLOW" * 100 + "</p>", "slide-overflow"),

@@ -11,3 +11,5 @@ Read the relevant sections of `../Policy.md` before each phase.
 7. Ground likely Q&A in code and producer records. Add backup answers with drafts flagged, plus an evidence slide. Rebuild and verify the final deck including backups.
 8. Rehearse navigation, notes and timers. Reconcile script timing with the actual delivery.
 9. Deliver local files and verification evidence. Apply Policy's Sharing section only if sharing was requested.
+
+For another review round, declare changed slides in `review-changes.json` as described in `../Tools/README.md`. Give the reviewer the generated `review.html` change stepper alongside screenshots. Track queued/recurring layout findings with the verifier, but never substitute advisory states for the full verification gates.
