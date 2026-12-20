@@ -11,7 +11,7 @@ import { Label } from '../../app/src/components/ui/label'
 import { Textarea } from '../../app/src/components/ui/textarea'
 import { TooltipProvider } from '../../app/src/components/ui/tooltip'
 import { Card } from '../../app/src/components/ui/card'
-import { BinaryDecision, ConfirmDecision, OptionDecision, WhoVotedWhat } from './components/decision-items'
+import { BinaryDecision, ConfirmDecision, OptionDecision, WhoVotedWhat } from '@/components/decision-items'
 import { hosted } from './store'
 import { pathGet } from '../../app/src/lib/values'
 

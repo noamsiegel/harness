@@ -194,7 +194,7 @@ test("review source uses shared typography, semantic colors and count-bound stoc
   expect(paths.length).toBeGreaterThan(0);
   const failures = [
     ...paths.flatMap((path) => violations(path, readFileSync(resolve(sourceRoot, path), "utf8"))),
-    ...["decision-example.tsx", "components/decision-items.tsx"].flatMap(path => violations(`document-starter/${path}`, readFileSync(resolve(appRoot, "../document-starter/src", path), "utf8"))),
+    ...["decision-example.tsx"].flatMap(path => violations(`document-starter/${path}`, readFileSync(resolve(appRoot, "../document-starter/src", path), "utf8"))),
   ];
   expect(failures, failures.join("\n")).toEqual([]);
 });

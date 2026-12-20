@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react'
-import { Button } from '../../../app/src/components/ui/button'
-import { Badge } from '../../../app/src/components/ui/badge'
-import { Heading, Text } from '../../../app/src/components/ui/typography'
-import { Label } from '../../../app/src/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '../../../app/src/components/ui/native-select'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../app/src/components/ui/table'
+import { Button } from './ui/button'
+import { Badge } from './ui/badge'
+import { Heading, Text } from './ui/typography'
+import { Label } from './ui/label'
+import { NativeSelect, NativeSelectOption } from './ui/native-select'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table'
 
 export type DecisionVote = { person: string; vote: string; comment: string }
 export function WhoVotedWhat({ votes, unavailable }: { votes: DecisionVote[]; unavailable?: string }) {

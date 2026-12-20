@@ -50,9 +50,11 @@ jobs:
         env:
           WRANGLER_SEND_METRICS: "false"
         run: |
+          # Publisher contract: publish builds an isolated copy of this directory, so the shipped
+          # build may read only files inside it and its own locked dependencies.
+          rsync -a --exclude node_modules --exclude dist ./ "$RUNNER_TEMP/isolated-app/"
+          (cd "$RUNNER_TEMP/isolated-app" && bun install --frozen-lockfile && bun run build)
           bun install --frozen-lockfile
-          # Publisher contract: the shipped build needs only the app's own dependencies.
-          bun run build
           (cd ../document-starter && bun install --frozen-lockfile)
           bun run typecheck
           bun test ../test

@@ -28,7 +28,7 @@ import type { Theme } from "@/lib/theme";
 import { formatValue, isObject, labelFor, pathGet, readableText } from "@/lib/values";
 import { Document } from "./document";
 import { DecisionListShell, DecisionReadBack } from "@/components/decision-list";
-import { WhoVotedWhat } from "../../../document-starter/src/components/decision-items";
+import { WhoVotedWhat } from "@/components/decision-items";
 import { activeSchema } from "../../worker/definition";
 
 const keyFromHash = () => new URLSearchParams(location.hash.slice(1)).get("item");

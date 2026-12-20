@@ -7,7 +7,7 @@
     "dev": "vite",
     "dev:setup": "wrangler d1 execute DB --local --file worker/schema.sql && echo 'now: bun run dev, then bun ../artifacts.ts load ../examples/dummy --config dev/app.json'",
     "shots": "bun scripts/shots.ts",
-    "build": "wrangler types && tsc -b tsconfig.app.json tsconfig.worker.json && vite build",
+    "build": "wrangler types && tsc -b tsconfig.app.json tsconfig.worker.json && vite build --config vite.build.config.ts",
     "typecheck": "wrangler types && tsc -b",
     "lint": "oxlint",
     "test": "bun test ../test",

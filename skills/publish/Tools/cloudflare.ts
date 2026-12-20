@@ -103,23 +103,27 @@ export async function artifactApp(flags: Record<string,string>, paths: string[],
   await save(receiptPath,{nonce,status:"consumed",digest:digest(plan)});
   const work=await mkdtemp(join(tmpdir(),"publish-app-"));
   try {
-    await run(["bun","install","--frozen-lockfile"],{cwd:root}); await run(["bun","run","build"],{cwd:root});
-    if (hash(canonical(await sourceFiles(root)))!==sourceDigest) throw new PublishError("INPUT_CHANGED","app source changed during build");
+    // Build an isolated copy of exactly the approved files: the build cannot read sibling
+    // directories or edits made after approval, so the plan digest covers everything shipped.
+    const build=join(work,"app");
+    for (const f of source) { await mkdir(dirname(join(build,f.name)),{recursive:true}); await copyFile(join(root,f.name),join(build,f.name)); }
+    if (hash(canonical(await sourceFiles(build)))!==sourceDigest) throw new PublishError("INPUT_CHANGED","app source changed after approval");
+    await run(["bun","install","--frozen-lockfile"],{cwd:build}); await run(["bun","run","build"],{cwd:build});
     // Bind private config explicitly; never use the local generated Wrangler configuration.
-    const resolved={...app.c,main:join(root,"dist/artifacts/index.js"),assets:{...object(app.c.assets),directory:join(root,"dist/client")}};
+    const resolved={...app.c,main:join(build,"dist/artifacts/index.js"),assets:{...object(app.c.assets),directory:join(build,"dist/client")}};
     const remoteConfig=join(work,"wrangler.json");await save(remoteConfig,resolved);
     await verifyAccess(read,app.account,target,app.name,app.vars);
     if (mode==="initialize") {
-      const result=JSON.parse(await run(["wrangler","d1","execute",app.dbName,"--remote","--config",remoteConfig,"--command","SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'","--json"],{cwd:root}));
+      const result=JSON.parse(await run(["wrangler","d1","execute",app.dbName,"--remote","--config",remoteConfig,"--command","SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'","--json"],{cwd:build}));
       if (!Array.isArray(result) || result.some(x => { const rows=object(x).results; return !Array.isArray(rows) || rows.length>0; })) throw new PublishError("DATABASE_NOT_EMPTY","initialization refuses an existing database");
-      await run(["wrangler","d1","execute",app.dbName,"--remote","--config",remoteConfig,"--file",schema],{cwd:root});
+      await run(["wrangler","d1","execute",app.dbName,"--remote","--config",remoteConfig,"--file",join(build,"worker/schema.sql")],{cwd:build});
     } else {
       // Existing databases use the target's reviewed additive migrations, never schema reset.
       if (!migrations || canonical(await filesAt(migrations))!==canonical(migrationFiles)) throw new PublishError("INPUT_CHANGED","migrations changed after approval");
       await save(remoteConfig,{...resolved,d1_databases:[{...object((app.c.d1_databases as unknown[])[0]),migrations_dir:migrations}]});
-      await run(["wrangler","d1","migrations","apply",app.dbName,"--remote","--config",remoteConfig],{cwd:root});
+      await run(["wrangler","d1","migrations","apply",app.dbName,"--remote","--config",remoteConfig],{cwd:build});
     }
-    await run(["wrangler","deploy","--config",remoteConfig],{cwd:root});
+    await run(["wrangler","deploy","--config",remoteConfig],{cwd:build});
     const checked=await verifyAccess(read,app.account,target,app.name,app.vars);
     await save(receiptPath,{interface_version:1,status:"succeeded",operation:"deploy",target:{worker:app.name,account:app.account},source_digest:sourceDigest,plan_digest:digest(plan),access_policy_comparison:checked,data_load:false,retained_versions:true});
     scalar("artifact-app","deployed",{worker:app.name,source_digest:sourceDigest,receipt:receiptPath});
