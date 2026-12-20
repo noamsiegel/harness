@@ -74,3 +74,50 @@
 - Size agent work with countable units: files, steps, calls or sessions. Use human time only for named external waits such as review, decisions, CI or deployments; label it waiting.
 - Claim elapsed time only from observed timestamps.
 - Do not stop or ask to continue merely because of session length or context pressure. Preserve the state needed to resume through the host's continuation mechanism.
+
+## Decision defaults
+
+- Use the harness's ask/question tool when available; use a chat question only when no such tool exists.
+- Preselect a recommendation only for a reversible choice. Leave approval options unselected when an active answer is required. A default, timeout or relayed peer response never grants approval.
+
+## Code intelligence
+
+- Use code-graph tools for caller, route and changed-symbol leads, not proof of permissions, dead code or absent callers. Verify with live source, language-server references, precise searches and targeted tests before deleting code or asserting behavior.
+
+## Optional review
+
+- Use an extra reviewer when requested or when it addresses a named risk; do not make it a universal gate. Preserve required tests, repository checks and safety gates regardless of its result.
+- Fix confirmed defects and treat suspected secrets as real until disproved. Report heuristic dead-code, maintainability or architecture findings as leads, not automatic deletion or refactoring orders.
+- Report the checks actually run, findings and coverage gaps. Skipped checks are not passes; reviewer failures do not establish application failures. Reuse valid results for unchanged code.
+
+## Tracking state
+
+- Update the tracking ticket at each work-state transition, before moving on, rather than batching updates at closeout. Record scope and acceptance criteria, branch, scope-changing findings, review link, addressed defects, merge, verification or blocker as each occurs.
+- Keep ticket status aligned with observed work. Mark acceptance criteria satisfied only with source and test evidence; leave unproven criteria open and name the missing evidence.
+- Recheck a ticket's recorded measurements before acting on them. When values changed, record the old claim and current observation.
+
+## Model changes
+
+- When a model changes, inventory model-specific workarounds, unmeasured tuning constants and old-model pins in project or agent overrides.
+- Propose removing obsolete workarounds through the required approval gates, a few at a time. Name each guarded failure and arrange a follow-up check for its return; restore a workaround only on observed regression, preferring an enforceable code guard over prose.
+- Preserve hard invariants for approvals, secrets, production data and trust-boundary validation. A model upgrade is not evidence that safety controls are unnecessary.
+
+## Parallel ownership
+
+- Before dispatching a multi-part change, name each slice and its owned files. Give overlapping files one integration owner. Inspect history across branches before creating shared tooling so another writer's work is reused rather than duplicated.
+- Create isolated worktrees before dispatching independent writers, and give each worker its exact worktree path. Independent slices branch from the target branch.
+- Keep dependent slices with one owner in order, or wait for the prerequisite to merge; do not stack one worker's branch on another worker's open branch. When several slices need the same shared change, land that seam first, then fan out.
+
+## Delegation
+
+- Delegate background outcomes through the harness's worker mechanism so the main session stays responsive. Keep short lookups, reply-critical steps and explicitly requested direct work in the main session; use deterministic jobs, not idle agents, for pure waiting.
+- Give each worker one end-to-end outcome. Keep coupled plan-implement-test loops together. Name the acceptance seam: the function under test, its inputs and the output or downstream call to assert. Briefs carry measured facts about triggers and data flow, or make measuring them the first step.
+- A missing worker report is not a finished task. Check the original worker's live state before respawning after transport failures; do not create duplicate writers. After steering, inspect the artifact, not just job status.
+- Diagnose slow workers from measured model latency, tool calls and turn counts against the same model's baseline. Fix the recurring producer before dispatching that task class again: model selection, instructions or environment preflight, rather than repeated steering.
+- End worker reports with `Friction: <dominant cost> -> <one command, script or instruction that would remove it>`, or `Friction: none`. The parent owns resolution under the friction rule above.
+
+## Session closeout
+
+- Clean up only session-owned stacks, private data copies, scratch containers and merged or abandoned worktrees. Label resources to prove ownership; leave uncertain ownership untouched. Preserve uncommitted work and use normal worktree removal, never force removal. Automated reapers are backstops, not substitutes.
+- Before ending, check live version-control state and this session's transcript for unpublished commits, transcript-only follow-through, uncaptured durable decisions and missing behavioral verification. Persist obligations in their appropriate tracker or memory store; report blocked publication or verification precisely.
+- At apparent wrap-up, offer at most one unsolicited closeout nudge per session, only for a currently proven unmet gate. Use one line naming the gate and concrete next action. Farewell wording alone proves nothing; stay silent when no unmet gate is proven, and do not repeat a declined or ignored nudge unless closeout is explicitly requested.
