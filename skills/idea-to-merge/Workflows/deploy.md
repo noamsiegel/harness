@@ -5,3 +5,4 @@
 3. Watch every required triggered deployment and promotion through its actual producer to green. Read its health-check results, verify the delivered change in the intended environment, and retain the usable rollback path. A green build or staging-only check does not prove production promotion.
 4. On failure, report the exact failed producer and follow the repo's recovery procedure. Obtain any required approval before rollback or other gated writes. Never mark deployed while health is unknown or failing.
 5. Record `deployed` with `deployment` (run, merge commit and environment), `health` (checks and observed results) and `rollback` (verified path), then run check. Report merged and deployed separately, including any environments not verified.
+6. Show source-linked actual deployment/health output and before -> after outcomes in the final report; keep merged and deployed evidence separate.

@@ -6,3 +6,4 @@
 4. Decide routine implementation details independently. Ask only when two root designs have materially different long-term regret, or an always-ask class applies. Show the invariant, differing consequences and a recommendation; never offer a symptom patch as the default root fix.
 5. Read merge-triggered workflows to identify automatic deployments, data changes, infrastructure changes and publishing. Determine which approvals will be required before those actions.
 6. Record `designed` with `design` and `repo_guidance`, then run check. Repo-owned commands and merge gates remain authoritative; link to them instead of copying their implementations into this lifecycle.
+7. At design and any fix-option decision, run the 6-month drill: Root paragraph (invariant, today's enforcement, why it fails), [root fix]/[mitigation] tags, a 6-month regret line per option, and recommend the simplest long-term root fix unless a named cost blocks it.
