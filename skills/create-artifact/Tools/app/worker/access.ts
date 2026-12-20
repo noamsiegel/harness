@@ -1,12 +1,13 @@
 // Cloudflare Access identity: verify the Cf-Access-Jwt-Assertion JWT (RS256) against the
 // team's JWKS, pinned to the app AUD and the team issuer. Nothing else identifies a caller.
 
-export type Identity = { email: string };
+export type Identity = { email: string; serviceToken?: string };
 
 export type AccessConfig = {
   teamDomain: string; // https://<team>.cloudflareaccess.com
   aud: string;
   allowedDomains: string[]; // email domains allowed at all, e.g. ["example.com"]
+  serviceTokens?: string[]; // explicit administrative client IDs, never client secrets
   fetchJwks?: (url: string) => Promise<Jwks>;
   now?: () => number; // seconds
 };
@@ -83,8 +84,13 @@ export async function verifyAccessJwt(token: string, cfg: AccessConfig): Promise
   if (claims.iss !== cfg.teamDomain) throw new AccessError("wrong issuer");
   if (typeof claims.exp !== "number" || claims.exp <= now) throw new AccessError("expired");
   if (typeof claims.nbf === "number" && claims.nbf > now + 60) throw new AccessError("not yet valid");
+  if (!cfg.allowedDomains.length) throw new AccessError("email domain not allowed");
+  if (claims.sub === "" && typeof claims.common_name === "string") {
+    if (!cfg.serviceTokens?.includes(claims.common_name)) throw new AccessError("service token not authorized");
+    return { email: `service:${claims.common_name}`, serviceToken: claims.common_name };
+  }
   const email = typeof claims.email === "string" ? claims.email.toLowerCase() : "";
-  if (!email) throw new AccessError("no email identity"); // service tokens carry none
+  if (!email) throw new AccessError("no email identity");
   const domain = email.split("@")[1] ?? "";
   if (!cfg.allowedDomains.includes(domain)) throw new AccessError("email domain not allowed");
   return { email };

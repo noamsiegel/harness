@@ -55,3 +55,10 @@ test("malformed, duplicate-item, oversized and path-like submissions never enter
   }
   expect((await runReviewCli(project, ["status"])).exitCode).toBe(0);
 });
+
+test("presentation review batches retain the renamed skill when taken", async () => {
+  const project = await room(), b = batch();
+  b.source.skill = "create-presentation";
+  await enqueueReview(project, b);
+  expect(JSON.parse((await runReviewCli(project, ["take"])).output)).toEqual(b);
+});

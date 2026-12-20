@@ -15,10 +15,10 @@ const DEV_CONFIG = realpathSync(resolve(import.meta.dirname, "app.json"));
 /** dev/app.json records the default url; the local stack's url follows ARTIFACTS_DEV_PORT. */
 export const configUrl = (configPath: string, url: string) => realpathSync(configPath) === DEV_CONFIG ? DEV_URL : url;
 
-/** Refuse remote targets even for reads: this package only operates local emulation. */
+/** Unselected targets and development/browser helpers must stay on loopback. */
 export function requireLocalUrl(value: string): string {
   const url = new URL(value);
   if (url.protocol !== "http:" || !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) || url.username || url.password)
-    throw new Error("Local targets only; remote operations require a separate publisher");
+    throw new Error("Local targets only; use artifacts.ts with an explicit --target NAME for deployed data operations");
   return value;
 }

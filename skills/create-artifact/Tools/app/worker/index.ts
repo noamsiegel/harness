@@ -51,6 +51,7 @@ export type Env = {
   ACCESS_AUD: string;
   ADMINS: string; // comma-separated emails allowed to load, export and tear down
   ALLOWED_DOMAINS: string; // comma-separated email domains
+  SERVICE_TOKEN_ADMINS?: string; // optional CSV of explicitly approved Access service client IDs
 };
 
 const FILE_TYPES = [
@@ -88,10 +89,12 @@ const json = (body: unknown, status = 200) =>
 const csv = (s: string) => s.split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
 
 function accessConfig(env: Env): AccessConfig {
-  return { teamDomain: env.TEAM_DOMAIN, aud: env.ACCESS_AUD, allowedDomains: csv(env.ALLOWED_DOMAINS) };
+  return { teamDomain: env.TEAM_DOMAIN, aud: env.ACCESS_AUD, allowedDomains: csv(env.ALLOWED_DOMAINS),
+    serviceTokens: csv(env.SERVICE_TOKEN_ADMINS ?? "") };
 }
 
-const isAdmin = (env: Env, id: Identity) => csv(env.ADMINS).includes(id.email);
+const isAdmin = (env: Env, id: Identity) => id.serviceToken
+  ? csv(env.SERVICE_TOKEN_ADMINS ?? "").includes(id.serviceToken) : csv(env.ADMINS).includes(id.email);
 const expired = (def: Definition, now: number) => !!def.expires_at && Date.parse(def.expires_at) <= now;
 
 async function readJson(req: Request): Promise<unknown> {
@@ -100,6 +103,14 @@ async function readJson(req: Request): Promise<unknown> {
   } catch {
     throw new HttpError(400, "body must be JSON");
   }
+}
+
+async function requestedExport(req: Request): Promise<number | undefined> {
+  if (!req.body) return;
+  const body = await readJson(req) as { export_id?: unknown };
+  if (!body || typeof body.export_id !== "number" || !Number.isSafeInteger(body.export_id) || body.export_id < 1)
+    throw new HttpError(400, "positive export_id required");
+  return body.export_id;
 }
 
 async function viewable(env: Env, who: Identity, id: string, now: number): Promise<Definition> {
@@ -138,8 +149,11 @@ async function route(req: Request, env: Env, who: Identity): Promise<Response> {
 
   if (parts[0] !== "api") throw new HttpError(404, "not found");
   const [, p1, p2, p3, p4, p5, p6, p7] = parts;
+  if (who.serviceToken && !["admin", "artifacts", "me"].includes(p1))
+    throw new HttpError(403, "service identities may use administration routes only");
 
-  if (method === "GET" && p1 === "me" && parts.length === 2) return json({ email: who.email, admin });
+  if (method === "GET" && p1 === "me" && parts.length === 2)
+    return json({ email: who.email, admin, capabilities: admin ? ["export-binding-v1"] : [] });
 
   if (method === "GET" && p1 === "artifacts" && parts.length === 2) {
     const rows = await listArtifacts(env.DB);
@@ -288,8 +302,10 @@ async function route(req: Request, env: Env, who: Identity): Promise<Response> {
       }
       const def = await getArtifact(env.DB, p3);
       if (!def) throw new HttpError(404, "not found");
-      if (method === "POST" && p4 === "rounds" && parts.length === 5)
-        return json({ artifact_id: def.id, round: await newRound(env.DB, def.id, who.email, now) }, 201);
+      if (method === "POST" && p4 === "rounds" && parts.length === 5) {
+        const exportId = await requestedExport(req);
+        return json({ artifact_id: def.id, round: await newRound(env.DB, def.id, who.email, now, exportId) }, 201);
+      }
       if (method === "POST" && p4 === "exports" && parts.length === 5) {
         const answers = await allAnswers(env.DB, def.id);
         const comments = await allComments(env.DB, def.id);
@@ -299,7 +315,8 @@ async function route(req: Request, env: Env, who: Identity): Promise<Response> {
         return json({ artifact: def, items, answers, comments, current_round: await currentRound(env.DB, def.id),
           flags: Object.fromEntries(answers.map((answer) => [answer.id, [...itemFlags(byKey.get(answer.item_key)), ...answerFlags(def, answer.body)]])), export: record });
       }
-      if (method === "DELETE" && parts.length === 4) return json(await teardown(env.DB, env.FILES, def.id, who.email, now));
+      if (method === "DELETE" && parts.length === 4)
+        return json(await teardown(env.DB, env.FILES, def.id, who.email, now, await requestedExport(req)));
     }
   }
   throw new HttpError(404, "not found");

@@ -19,6 +19,8 @@
     "TEAM_DOMAIN": "<ACCESS_ISSUER_URL>",
     "ACCESS_AUD": "<ACCESS_APP_AUDIENCE>",
     "ADMINS": "<ADMIN_EMAILS_CSV>",
-    "ALLOWED_DOMAINS": "<ALLOWED_EMAIL_DOMAINS_CSV>"
+    "ALLOWED_DOMAINS": "<ALLOWED_EMAIL_DOMAINS_CSV>",
+    // Optional: explicit Access service client IDs. Adding one is a separate access expansion.
+    "SERVICE_TOKEN_ADMINS": ""
   }
 }

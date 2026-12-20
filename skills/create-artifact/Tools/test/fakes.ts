@@ -5,7 +5,7 @@ import { join } from "node:path";
 import type { D1, D1Result, D1Statement, R2, R2Object } from "../app/worker/store";
 
 export type FakeD1 = D1 & { sqlite: Database };
-export type FakeR2 = R2 & { objects: Map<string, { data: Uint8Array; type?: string }> };
+export type FakeR2 = R2 & { objects: Map<string, { data: Uint8Array<ArrayBuffer>; type?: string }> };
 
 export function fakeD1(): FakeD1 {
   const sqlite = new Database(":memory:");
@@ -39,7 +39,7 @@ export function fakeD1(): FakeD1 {
 }
 
 export function fakeR2(): FakeR2 {
-  const objects = new Map<string, { data: Uint8Array; type?: string }>();
+  const objects = new Map<string, { data: Uint8Array<ArrayBuffer>; type?: string }>();
   return {
     objects,
     put: async (key, value, opts) => {

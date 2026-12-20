@@ -8,7 +8,7 @@ Read [Policy](../Policy.md), especially Privacy and Answers, then [the SDK contr
 4. Bundle `Tools/app/sdk/document.ts` into the HTML entry. Use `createAnswerStore()`, `await store.load()`, `store.save(key, body)` and `installComments(store.bridge)`. Never submit native forms or use direct fetch. Display saved, unsaved and failed-save states. Keep a failed draft visible.
 5. For large data, declare plain filenames in the manifest and read with `await store.bridge.file("data.json")`. Keep data outside the HTML so data-only reloads can retain an approved design hash. Never store locked answers in these viewer-readable files.
 6. Build and load only on the [local stack](../Tools/README.md#local-stack). Run unit/type checks plus relevant Playwright document, sandbox, answer-first, anchor and layout checks. Verify persistence after refresh, stable key navigation, source jumps, text-selection comments, detached-thread recovery and light/dark reflow at desktop sizes and 90-150% zoom.
-7. Show local screenshots. Record exact artifact/entry bytes and the user's design approval. Return the bundle and [publisher handoff](publisher-interface.md); do not perform a remote operation.
+7. Show local screenshots. Run the target-bound `digest`, obtain the user's approval of those exact artifact/entry bytes, then follow [deployed operations](run-artifact.md#deployed-operations). Use the [publisher handoff](publisher-interface.md) only when infrastructure must be deployed or changed.
 
 ## Decision lists
 

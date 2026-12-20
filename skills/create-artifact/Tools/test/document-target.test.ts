@@ -17,6 +17,8 @@ test("starter load and verification default to the local dev config", () => {
   expect(target.config).toBe(join(import.meta.dir, "../app/dev/app.json"));
   expect(target.url).toBe("http://localhost:5199");
   expect(() => resolveTarget(["--host=https://example.test/a/synthetic"])).toThrow("Local targets only");
+  for (const flags of [["--target", "review"], ["--target=review"]])
+    expect(() => resolveTarget(flags)).toThrow("Local targets only");
 });
 
 test("ARTIFACTS_DEV_PORT moves the local dev config's url and rejects non-ports", () => {
@@ -38,7 +40,7 @@ test("starter refuses remote targets even with the former production flag", () =
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test("shared CLI refuses remote targets before reading or uploading anything", async () => {
+test("shared CLI refuses unnamed remote URL configs before reading or uploading anything", async () => {
   const dir = mkdtempSync(join(tmpdir(), "artifacts-local-only-"));
   const config = join(dir, "app.json");
   writeFileSync(config, JSON.stringify({ url: "https://example.org" }));
@@ -50,5 +52,23 @@ test("shared CLI refuses remote targets before reading or uploading anything", a
       expect(stderr).toContain("Local targets only");
       expect(stderr).not.toContain("Load preflight");
     }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("starter target regression rejects a selector that silently ignores a deployed target", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "artifact-starter-target-mutation-"));
+  try {
+    const config = join(dir, "local.json");
+    writeFileSync(config, JSON.stringify({ url: "http://localhost:5199" }));
+    const check = (select: typeof resolveTarget) =>
+      expect(() => select(["--target=review", `--config=${config}`])).toThrow("Local targets only");
+    check(resolveTarget);
+    const source = (await Bun.file(targetModule).text())
+      .replace("'../../app/dev/port'", JSON.stringify(join(import.meta.dir, "../app/dev/port")))
+      .replace("if (args.some(", "if (false && args.some(");
+    const js = new Bun.Transpiler({ loader: "ts", target: "bun" }).transformSync(source);
+    // This module is runtime-selected broken code, not the production selector.
+    const mutant = await import(`data:text/javascript;base64,${Buffer.from(js).toString("base64")}`);
+    expect(() => check(mutant.resolveTarget)).toThrow();
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

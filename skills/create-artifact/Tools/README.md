@@ -73,19 +73,58 @@ Rebuild the small example with `bun Tools/examples/document/build.ts`. For the f
 
 ## Commands
 
-Use `bun Tools/artifacts.ts --help` for exact arguments. All network commands refuse non-local targets, including reads. The default config is `Tools/app/dev/app.json`, resolved relative to the tool. `ARTIFACTS_CONFIG` or `--config FILE` selects another local config with a `url` field.
+Use `bun Tools/artifacts.ts --help` for exact arguments. Without `--target`, every network operation accepts only local loopback URLs. The default config is `Tools/app/dev/app.json`; `ARTIFACTS_CONFIG` or `--config FILE` selects another config. A named deployed target must come from its `targets` object.
 
 - `load DIR`: validate and stage definition, files and changed items, then activate membership atomically. Preserve the same ID for refresh. A successful response contains the load UUID and counts.
 - `merge --out DIR IN_DIR IN_DIR...`: combine byte-identical definitions with disjoint keys; refuse conflicting files or existing output before writing.
-- `status`: local inventory.
-- `export ID --map FILE --out FILE [--all] [--raw FILE]`: full raw backup plus template-mapped JSONL. Document comments have a separate `.comments.jsonl` file. Exports are private mode 600.
-- `new-round ID`: fresh local answers at the same ID, only after a covering export.
-- `teardown ID --retire-id ID`: intentionally delete local page data after a covering export. Never a refresh command. `load DIR --revive` restores a retired local ID with new supplied content, not its former answers.
+- `status`: inventory on the selected target.
+- `export ID --map FILE --out FILE [--all] [--raw FILE]`: template-mapped JSONL and optional full raw backup. Remote export requires `--raw`. Document comments also have a `.comments.jsonl` file. Outputs are private mode 600.
+- `new-round ID`: fresh answers at the same ID, only after a covering export. Remote use requires `--confirm-round ID` and automatically saves a fresh verified raw backup.
+- `teardown ID --retire-id ID`: intentionally delete page data after a covering export. Never a refresh command. Remote use automatically saves a fresh verified backup. `load DIR --revive` restores a retired ID with supplied content, not its former answers.
 - `reload-check.ts --help`: synthetic local same-ID history preservation proof. Requires fabricated bundles, a new `reload-check-*` ID and private output.
 
 The export map is JSON with values such as `$item.key`, `$answer.fields`, `$email`, `$created_at`, `$round`, `$answer_id`; `$$text` escapes a literal leading dollar sign. See [mapper](lib/export-map.ts) and [tests](test/export-map.test.ts) for supported forms. Default mapped export keeps the latest answer per reviewer in the current round; `--all` preserves superseded answers and prior rounds. Raw export always preserves all rows.
 
 Element annotations, author-declared round changes, feedback Send with `review take|restore|done|status`, per-note dispositions and layout findings are described in [Local review loop](../Workflows/build-document.md#local-review-loop).
+
+## Deployed targets
+
+The existing deployed Worker must match this skill's API. The separate publisher deploys its infrastructure and verifies Access policies, issuer/audience and administrator/domain variables. This CLI never modifies them. Keep config, approval state, backups and source bundles outside Git on private durable storage. Do not use a temporary directory for production state.
+
+```json
+{
+  "url": "http://localhost:5199",
+  "targets": {
+    "review": {
+      "url": "https://review.example.com",
+      "state_dir": "./private-state",
+      "auth": { "type": "cloudflared" }
+    }
+  }
+}
+```
+
+`state_dir` resolves relative to the config file; it defaults to `.artifacts-state` beside that file. The local top-level `url` is never promoted to a remote target. Unknown target names fail closed. Deployed URLs must be HTTPS origins without credentials, queries or paths. HTTP loopback is accepted only so isolated fake-Worker tests can exercise the same remote gates; a named loopback target still requires approval and authentication.
+
+For user identity, sign in separately with `cloudflared access login -app=https://review.example.com`. The CLI runs exactly `cloudflared access token -app=URL`, captures both output streams and keeps the token only in memory. It does not open a login browser, write a token or print credential-command diagnostics.
+
+For [Access service tokens](https://developers.cloudflare.com/cloudflare-one/access-controls/service-credentials/service-tokens/), choose:
+
+```json
+{ "type": "service-token", "client_id_env": "CF_ACCESS_CLIENT_ID", "client_secret_env": "CF_ACCESS_CLIENT_SECRET" }
+```
+
+Those environment names are the defaults and may be omitted. Populate them through the user's secret manager without exposing values. The CLI sends `CF-Access-Client-Id` and `CF-Access-Client-Secret`, never stores them and never prints remote response bodies on errors. The publisher must separately approve/configure the exact service ID in an Access Service Auth policy and `SERVICE_TOKEN_ADMINS`. This optional Worker CSV defaults to no service access. Its signed `common_name` is verified using the [Access application-token contract](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/application-token/#service-token-authentication); administrative audit records say `service:CLIENT_ID`, never a human email. Service identities cannot read or submit reviewer routes.
+
+Run `digest DIR --config PRIVATE_CONFIG --target review`. Show the exact `artifact-design-v1` digest, target, artifact ID and reviewed local screenshots through the host's approval prompt or chat. Record the user's approval, then run `load DIR --config PRIVATE_CONFIG --target review --approve DIGEST`. The flag is an assertion of that externally recorded approval, not proof of human provenance by itself.
+
+The digest includes the version label and length-framed target URL, artifact ID, exact definition bytes, and document entry name/bytes. Only item rows and non-entry data may change without fresh approval. Same-ID reloads without `--approve` require a matching saved digest, a fresh verified private raw backup and exact post-load answer/comment/round preservation. A pending verification block survives restarts. A changed design, new ID/target or revival requires fresh approval. Remote entries must exist locally; data/source files may still use S3.
+
+Mutations use a per-target/artifact exclusive state lock. A crash retains its PID record; investigate the owner and pending state before removing a proven stale lock. Never remove live locks, approval state or backups to defeat a refusal. Serialize cross-machine operations too: a local lock does not coordinate different state directories.
+
+New/revived pages require explicit nonempty `allow` lists. Existing or retained audience restrictions may only narrow, never widen during load, even with design approval. Retain private state after teardown; revival without evidence of the old audience is refused. Infrastructure policy changes go through the publisher, never a page refresh.
+
+After separate explicit approval of the target and destructive operation, run `new-round ID --confirm-round ID` or `teardown ID --retire-id ID` with the same config/target. The CLI saves a fresh covering raw backup before either request. The Worker binds that backup's exact export ID atomically, so another client's export cannot authorize deleting unbacked rows. Older Workers without export-binding capability are refused. Keep original source bundles too: answer exports do not copy R2 source-file bytes.
 
 ## Checks
 
@@ -97,10 +136,16 @@ From `Tools/app` (the app typecheck includes browser-check scripts that import t
 bun install --frozen-lockfile
 (cd ../document-starter && bun install --frozen-lockfile)
 WRANGLER_SEND_METRICS=false bun run typecheck
+bunx --no-install tsc --ignoreConfig --noEmit --strict --skipLibCheck \
+  --module preserve --moduleResolution bundler --target esnext --types bun \
+  --typeRoots ./node_modules/@types ../artifacts.ts \
+  ../test/remote-target.test.ts ../test/remote-mutations.test.ts
 bun test ../test
 ```
 
-`bun test` covers Worker identity/authorization, validation, append-only database rules, rounds/deletion guards, staging, reload history, export mapping, bridge contracts and UI helpers. It does not require a browser. Test fixtures use local fake D1/R2 or disposable local HTTP servers. No production endpoint is contacted. The former network-only UI-upstream comparison is not part of the offline test runner.
+The explicit CLI check uses the app's installed Bun types; these sibling files are outside the app's build project. `remote-mutations.test.ts` runs the focused remote regressions against isolated broken implementations and requires assertion failures, not import or syntax errors.
+
+`bun test` covers Worker identity/authorization, validation, append-only database rules, rounds/deletion guards, staging, reload history, export mapping, bridge contracts and UI helpers. Named-target tests exercise the real Worker with fake D1/R2 behind an isolated loopback Access stub, plus byte-bound approval, durable backups, persistent reload blocks, service/user transport and export-bound races. No production endpoint is contacted. The former network-only UI-upstream comparison is not part of the offline runner.
 
 The browser checks use the installed Playwright Chromium, not a personal profile or host-specific launcher. Browser installation is a separate connected prerequisite:
 
@@ -124,4 +169,4 @@ Files ending `.pw.ts` require Chromium. They cover real local Worker/UI interact
 
 ## Publisher boundary
 
-The [publisher interface](../Workflows/publisher-interface.md) defines build outputs, configuration placeholders, approval/hash/backup/access gates and the required receipt. This skill stops at that handoff. It contains no remote control-plane commands, distribution workflow or remote deletion instructions.
+The [publisher interface](../Workflows/publisher-interface.md) defines infrastructure build outputs, private identity configuration and deployment approval. A publisher deploys the Worker, D1/R2 bindings and Access policy. Return to this CLI for production loads, same-ID reloads, export, new rounds, revival and page teardown. Whole-app destruction remains an independently approved infrastructure operation.

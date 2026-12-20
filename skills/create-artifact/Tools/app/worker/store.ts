@@ -306,17 +306,18 @@ export async function currentRound(db: D1, artifactId: string, answerId = Number
   return row!.round;
 }
 
-export async function newRound(db: D1, artifactId: string, email: string, now: string): Promise<number> {
+export async function newRound(db: D1, artifactId: string, email: string, now: string, exportId?: number): Promise<number> {
   const res = await db.prepare(
     `INSERT INTO rounds (artifact_id, round, start_after_answer_id, email, created_at)
      SELECT ?, (SELECT COALESCE(MAX(round), 1) + 1 FROM rounds WHERE artifact_id = ?),
             (SELECT COALESCE(MAX(id), 0) FROM answers WHERE artifact_id = ?), ?, ?
      WHERE NOT EXISTS (SELECT 1 FROM teardowns WHERE artifact_id = ?)
        AND EXISTS (SELECT 1 FROM exports e WHERE e.artifact_id = ?
+         AND (? IS NULL OR e.id = ?)
          AND e.max_answer_id >= (SELECT COALESCE(MAX(id), 0) FROM answers WHERE artifact_id = ?)
          AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.artifact_id = e.artifact_id
            AND c.id > COALESCE((SELECT max_comment_id FROM comment_exports WHERE export_id = e.id), 0)))`,
-  ).bind(artifactId, artifactId, artifactId, email, now, artifactId, artifactId, artifactId).run();
+  ).bind(artifactId, artifactId, artifactId, email, now, artifactId, artifactId, exportId ?? null, exportId ?? null, artifactId).run();
   if (res.meta.changes !== 1) throw new TeardownRefused("artifact closed or no export covers the latest answer; run export first");
   return currentRound(db, artifactId);
 }
@@ -415,7 +416,7 @@ export type TeardownResult = {
   deleted: { answers: number; items: number; exports: number; artifacts: number; files: number };
 };
 
-export async function teardown(db: D1, r2: R2, artifactId: string, email: string, now: string): Promise<TeardownResult> {
+export async function teardown(db: D1, r2: R2, artifactId: string, email: string, now: string, exportId?: number): Promise<TeardownResult> {
   const generation = await incarnation(db, artifactId);
   let grant = await db
     .prepare(`SELECT email, created_at, export_id, export_sha256 FROM teardowns WHERE artifact_id = ?
@@ -431,10 +432,11 @@ export async function teardown(db: D1, r2: R2, artifactId: string, email: string
            AND e.max_answer_id >= (SELECT COALESCE(MAX(id), 0) FROM answers WHERE artifact_id = ?)
            AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.artifact_id = e.artifact_id
              AND c.id > COALESCE((SELECT max_comment_id FROM comment_exports WHERE export_id = e.id), 0))
+           AND (? IS NULL OR e.id = ?)
            AND (SELECT COUNT(*) FROM teardown_history WHERE artifact_id = ?) = ?
          ORDER BY e.id DESC LIMIT 1`,
       )
-      .bind(artifactId, email, now, artifactId, artifactId, artifactId, generation)
+      .bind(artifactId, email, now, artifactId, artifactId, exportId ?? null, exportId ?? null, artifactId, generation)
       .run();
     if (res.meta.changes !== 1) throw new TeardownRefused("no export covers the latest answer; run export first");
     grant = await db
@@ -444,6 +446,7 @@ export async function teardown(db: D1, r2: R2, artifactId: string, email: string
       .first();
   }
   if (!grant) throw new Conflict("artifact was revived; stale teardown refused");
+  if (exportId !== undefined && grant.export_id !== exportId) throw new Conflict("teardown grant differs from the backed-up export");
 
   const root = `a/${artifactId}/${generation ? `g${generation}/` : ""}`;
   const files = await deleteFiles(r2, `${root}files/`) + await deleteFiles(r2, `${root}l`);

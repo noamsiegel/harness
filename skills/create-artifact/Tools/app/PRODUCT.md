@@ -14,4 +14,4 @@ The host owns identity, appearance, saves and visibility. The document owns read
 
 ## Lifecycle
 
-One stable ID per purpose. Reload content without losing history. Use exports and rounds for a fresh review. Never use deletion as a refresh operation. This app's authoring tools operate locally; an independent publisher owns remote lifecycle operations.
+One stable ID per purpose. Reload content without losing history. Use exports and rounds for a fresh review. Never use deletion as a refresh operation. Author locally; the same CLI operates explicitly named deployed pages with approval, backup and history-preservation gates. An independent publisher deploys infrastructure only.
