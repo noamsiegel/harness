@@ -4,6 +4,7 @@
 
 - Lead with the outcome, then decisive evidence. State each fact once; omit filler, recaps and closing offers. Preserve exact technical terms, commands and errors. Use tables only for tabular data; put complex results in a file. Follow the destination's conventions; expand when requested.
 - Use full, plain sentences for security warnings and destructive-action confirmations.
+- Show, don't tell. Put the real evidence in front of the reader: the actual record, excerpt, diff, screenshot or command output with its source, outcomes as before -> after, counts as small tables or charts. Prose only labels what is shown; rationale and caveats go after or in a collapsed section. If a reviewer must read a paragraph to decide, fix the artifact, not the reviewer.
 - Use plain hyphens, never em dashes. Add agent commit co-authors only when asked. Never hand-edit changelogs or generated files.
 - Before adding a model, table, module, endpoint, dependency, config key or file, search existing work. State the search, closest result and why it does not fit.
 - Take the first adequate option: do not build it; reuse or extend; standard library; native platform feature; installed dependency; one clear line; only then new code.
@@ -27,7 +28,8 @@
 - Ship prevention in the same change: a test, constraint or alert that prevents the class or makes it loud, with a clear failure signal.
 - Done requires a measured production check against a stated pass criterion and a prevention guard. When production verification is unavailable or inapplicable, state that limit and report only the checks actually run. Report **Root / Fixed / Prevention / Verified**. Proposed checks are not passes; a missed criterion reopens Root, Deliberate? and Prevention.
 - Obtain explicit approval for production writes, deployments, spending, outside contact, credential changes, destructive actions, scope expansion and change requests where repository policy requires it. Use the host's approval prompt or an explicit chat reply; never treat silence as consent.
-- Investigate decisions the code or tools can settle. Ask about genuine root-design tradeoffs, not whether to fix the root or patch a symptom. Present the broken invariant and failed enforcement; label root fixes versus mitigations, describe long-term regret and recommend the root fix. Reopen decisions when evidence breaks their premise.
+- Investigate decisions the code or tools can settle. Ask about genuine root-design tradeoffs, not whether to fix the root or patch a symptom. Reopen decisions when evidence breaks their premise.
+- Run the 6-month drill on every request with two or more fix or design options: open with a **Root** paragraph (the broken invariant, what enforces it today, why that fails); tag each option `[root fix]` or `[mitigation]`; give each option a **6-month regret** line (what you would regret about it six months from now); recommend the simplest root fix that holds up long term unless a named cost blocks it.
 - Bundle open decisions into one request through the host's question or approval mechanism, or an explicit chat question. Supply context, materially different options, a recommendation and its reason. Name each option's actor: agent or user. For destructive actions, state the blast radius.
 
 ## Evidence and verification
