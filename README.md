@@ -12,6 +12,7 @@ Reusable agent skills by Noam Siegel, plus portable engineering rules and bot de
 | [create-video](skills/create-video/SKILL.md) | Script, narrate, animate and export local explainers with HyperFrames and Phonon. | [Tools and setup](skills/create-video/Tools/README.md) |
 | [delegate-task](skills/delegate-task/SKILL.md) | Write and review bounded task briefs with acceptance checks for subagents or teammates. | None |
 | [diagnose-bug](skills/diagnose-bug/SKILL.md) | Find and fix the root of a bug, incident, regression or data problem, with prevention and a measured check. | None |
+| [idea-to-merge](skills/idea-to-merge/SKILL.md) | Take a build request through one aligned spec, gated implementation, verification, review and a merged PR, with local run state. | Bun and Git |
 | [improve-codebase-architecture](skills/improve-codebase-architecture/SKILL.md) | Find deepening opportunities in module interfaces, locality and testability, and present a visual review. Adapted from Matt Pocock's skill. | None |
 | [improve-codebase-documentation](skills/improve-codebase-documentation/SKILL.md) | Audit, consolidate and rewrite codebase documentation against live source. | None |
 | [plain-writing](skills/plain-writing/SKILL.md) | Write or edit brief, plain prose without filler or AI writing tells. Adapted from Mobbin's plain-writing. | None |
@@ -88,6 +89,7 @@ bun scripts/check.ts
 bun scripts/check-rules.ts
 bun scripts/check-copies.ts
 bun test ./scripts
+bun test skills/idea-to-merge/Tools
 cd skills/create-video/Tools && bun test
 ```
 

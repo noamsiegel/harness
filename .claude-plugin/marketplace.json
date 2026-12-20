@@ -78,6 +78,15 @@
       ]
     },
     {
+      "name": "idea-to-merge",
+      "source": "./",
+      "strict": false,
+      "description": "Take a build request through alignment, implementation, verification and a shepherded merged PR with gated local run state.",
+      "skills": [
+        "./skills/idea-to-merge"
+      ]
+    },
+    {
       "name": "improve-codebase-architecture",
       "source": "./",
       "strict": false,
