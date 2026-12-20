@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { copyFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -18,21 +18,22 @@ const mutants = [
   { name: "re-advance", before: "!run.stages.some(entry => entry.stage === target)", after: "true", test: "skip missing evidence" },
   { name: "unresolved questions", before: "!Array.isArray(value) || value.length !== 0", after: "!Array.isArray(value)", test: "typed evidence rejects" },
   { name: "text parsing", before: "value.slice(equals + 1)", after: "value.slice(equals)", test: "text evidence and repeated" },
-  { name: "merged is not deployed", before: 'last === "merged" && run.stages[8]!.evidence.deploy_triggered === false', after: 'last === "merged"', test: "merged with deployment is incomplete" },
-  { name: "optional deployment", before: 'last === "merged" && run.stages[8]!.evidence.deploy_triggered === false', after: "false", test: "merged without triggered deployment completes" },
+  { name: "merged is not deployed", before: "condition && run.stages.at(-1)!.evidence[condition.key] === condition.equals", after: "condition", test: "merged with deployment is incomplete" },
+  { name: "optional deployment", before: "condition && run.stages.at(-1)!.evidence[condition.key] === condition.equals", after: "false", test: "merged without triggered deployment completes" },
   { name: "check exit status", before: 'command === "check" && !result.complete', after: "false", test: "merged with deployment is incomplete" },
-  { name: "merge exact head", before: 'if (target === "merged") demand(evidence!.head === run.stages[7]!.evidence.head', after: 'if (target === "merged") demand(true', test: "merge evidence cannot use a different head" },
+  { name: "merge exact head", before: 'if (target === "merged") demand(evidence!.head === ready!.evidence.head', after: 'if (target === "merged") demand(true', test: "merge evidence cannot use a different head" },
   { name: "prior evidence", before: "const absent = run.stages.flatMap(entry => missing(entry.stage, entry.evidence));", after: "const absent: string[] = [];", test: "check reports previously damaged" },
   { name: "state version", before: "raw.version === 1", after: "true", test: "corrupt and unsupported" },
   { name: "history ordering", before: "entry.stage === stages[index]", after: "true", test: "corrupt and unsupported" },
   { name: "unknown stored evidence", before: "Object.keys(entry.evidence).every(key => required[stages[index]!].includes(key))", after: "true", test: "corrupt and unsupported" },
-  { name: "recorded exact head", before: "merged.evidence.head === run.stages[7]!.evidence.head", after: "true", test: "corrupt and unsupported" },
-  { name: "untriggered stored deployment", before: "merged!.evidence.deploy_triggered === true", after: "true", test: "corrupt and unsupported" },
+  { name: "recorded exact head", before: "merged.evidence.head === ready!.evidence.head", after: "true", test: "corrupt and unsupported" },
+  { name: "untriggered stored deployment", before: "run.stages[index]!.evidence[condition.key] !== condition.equals", after: "true", test: "corrupt and unsupported" },
   { name: "never overwrite", before: 'writeFileSync(path, JSON.stringify(run, null, 2) + "\\n", { flag: "wx", mode: 0o600 });', after: 'writeFileSync(path, JSON.stringify(run, null, 2) + "\\n", { flag: "w", mode: 0o600 });', test: "start never overwrites" },
   { name: "writer exclusion", before: 'openSync(lock, "wx", 0o600)', after: 'openSync(lock, "w", 0o600)', test: "writer locks reject" },
   { name: "explicit relative path", before: "path = resolve(values.state)", after: 'path = resolve("wrong", values.state)', test: "relative explicit state" },
   { name: "ambiguous selection", before: 'files.length === 1, `Multiple lifecycle runs', after: 'true, `Multiple lifecycle runs', test: "Git discovery supports multiple runs" },
   { name: "worktree isolation", before: '"--absolute-git-dir"],', after: '"--git-common-dir"],', test: "linked worktrees keep separate" },
+  { name: "lifecycle identity", before: 'raw.lifecycle === definition.name || raw.lifecycle === undefined && definition.name === "idea-to-merge"', after: "true", test: "state identity prevents" },
 ];
 
 // Mutate each required key independently, without changing accepted keys or the
@@ -49,13 +50,16 @@ for (const [stage, keys] of Object.entries(evidenceKeys)) for (const key of keys
 for (const mutant of mutants) test(`mutation: ${mutant.name}`, async () => {
   const root = await mkdtemp(join(tmpdir(), "lifecycle-mutant-"));
   try {
-    await copyFile(join(import.meta.dir, "lifecycle.test.ts"), join(root, "lifecycle.test.ts"));
+    await mkdir(join(root, "shared"), { recursive: true });
+    await mkdir(join(root, "skills/idea-to-merge"), { recursive: true });
+    await copyFile(join(import.meta.dir, "../skills/idea-to-merge/lifecycle.json"), join(root, "skills/idea-to-merge/lifecycle.json"));
+    await copyFile(join(import.meta.dir, "lifecycle.test.ts"), join(root, "shared/lifecycle.test.ts"));
     const source = await readFile(join(import.meta.dir, "lifecycle.ts"), "utf8");
     if (!source.includes(mutant.before)) throw new Error(`Mutation location changed: ${mutant.name}`);
     const changed = source.replace(mutant.before, mutant.after);
     new Bun.Transpiler({ loader: "ts" }).transformSync(changed);
-    await writeFile(join(root, "lifecycle.ts"), changed);
-    const child = Bun.spawn([process.execPath, "test", "lifecycle.test.ts", "--test-name-pattern", mutant.test], { cwd: root, stdout: "pipe", stderr: "pipe" });
+    await writeFile(join(root, "shared/lifecycle.ts"), changed);
+    const child = Bun.spawn([process.execPath, "test", "shared/lifecycle.test.ts", "--test-name-pattern", mutant.test], { cwd: root, stdout: "pipe", stderr: "pipe" });
     const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
     expect({ rejected: code !== 0, failedTest: /1 fail/.test(stdout + stderr) }).toEqual({ rejected: true, failedTest: true });
   } finally { await rm(root, { recursive: true, force: true }); }

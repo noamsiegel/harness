@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import { readFile, readdir, realpath, stat } from "node:fs/promises";
 import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
+import { validateLifecycle } from "../shared/lifecycle.ts";
 
 const fields: Record<string, true> = { name: true, description: true, license: true, compatibility: true, metadata: true, "allowed-tools": true };
 const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -172,6 +173,19 @@ export async function checkRepo(root: string): Promise<{ failures: string[]; ski
     } catch (error) { fail(file, 1, `cannot read skill: ${error instanceof Error ? error.message : error}`); }
     try { if (!(await stat(join(root, "skills", name, "LICENSE"))).isFile()) throw new Error("not a file"); }
     catch { fail(file, 1, "skill requires a LICENSE file"); }
+    const definitionPath = join(root, "skills", name, "lifecycle.json");
+    const checkerPath = join(root, "skills", name, "Tools/lifecycle.ts");
+    const present = async (path: string) => { try { await stat(path); return true; } catch (error) { if (record(error) && error.code === "ENOENT") return false; throw error; } };
+    if (await present(definitionPath) || await present(checkerPath)) {
+      try {
+        const definition = validateLifecycle(JSON.parse(await readFile(definitionPath, "utf8")));
+        if (definition.name !== name) throw new Error("lifecycle name must match skill directory");
+      } catch (error) { fail(`skills/${name}/lifecycle.json`, 1, `invalid lifecycle: ${error instanceof Error ? error.message : error}`); }
+      try {
+        const [source, vendored] = await Promise.all([readFile(join(root, "shared/lifecycle.ts")), readFile(checkerPath)]);
+        if (!source.equals(vendored)) fail(`skills/${name}/Tools/lifecycle.ts`, 1, "lifecycle checker drift; run bun scripts/sync-lifecycle.ts");
+      } catch (error) { fail(`skills/${name}/Tools/lifecycle.ts`, 1, `cannot compare lifecycle checker: ${error instanceof Error ? error.message : error}`); }
+    }
   }
   let bots: string[] = [];
   try { bots = (await readdir(join(root, "bots"), { withFileTypes: true })).filter(entry => entry.isDirectory()).map(entry => entry.name).sort(); }

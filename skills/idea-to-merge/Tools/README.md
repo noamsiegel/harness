@@ -16,13 +16,12 @@ State stays inside the current worktree's Git directory. `--state PATH` replaces
 
 ## Checks
 
-From this directory:
+From the repository root:
 
 ```sh
-bun test lifecycle.test.ts
-bun test mutation.test.ts
+bun test shared skills/idea-to-merge/Tools
+bun scripts/sync-lifecycle.ts
+bun scripts/check.ts
 ```
 
-Or from the repository root: `bun test skills/idea-to-merge/Tools`.
-
-Behavioral tests use invented evidence, temporary state and scratch Git repositories, including a linked worktree. They exercise each required evidence key, malformed input, refused transitions, explicit run selection and conditional deployment. Mutation tests compile isolated CLI copies, disable one gate or alter one result, require the targeted behavioral test to fail, then discard the copy. They never mutate the installed checker or contact PR/deploy services.
+The checker is vendored byte-identically from `shared/lifecycle.ts` and reads this skill's `lifecycle.json`; standalone installs need no sibling skill. Edit the shared source, then sync; the repository check rejects drift or invalid definitions. Shared behavioral and mutation tests exercise required evidence, refused transitions, locking, linked worktrees and conditional deployment. The local smoke test exercises the installed copy with its own definition. All tests use invented local evidence, never PR/deploy services.

@@ -4,22 +4,34 @@ import { dirname, join, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { parseArgs } from "node:util";
 
-const stages = ["intake", "grill", "aligned", "designed", "implementing", "verified", "reviewing", "merge-ready", "merged", "deployed"] as const;
-type Stage = typeof stages[number];
+type Shape = "text" | "empty-array" | "boolean" | "oid" | "commands-results" | "same-head" | "https-url";
+type Definition = { name: string; stages: { name: string; evidence: Record<string, Shape>; complete_when?: { key: string; equals: false } }[] };
+type Stage = string;
 type Evidence = Record<string, unknown>;
-type Run = { version: 1; id: string; title: string; stages: { stage: Stage; evidence: Evidence }[] };
-const required: Record<Stage, string[]> = {
-  intake: ["title"],
-  grill: ["open_questions"],
-  aligned: ["spec", "approval"],
-  designed: ["design", "repo_guidance"],
-  implementing: ["change"],
-  verified: ["head", "commands_results", "end_to_end"],
-  reviewing: ["pr_url"],
-  "merge-ready": ["head", "ready_to_merge"],
-  merged: ["head", "merge_commit", "deploy_triggered"],
-  deployed: ["deployment", "health", "rollback"],
-};
+type Run = { version: 1; lifecycle?: string; id: string; title: string; stages: { stage: Stage; evidence: Evidence }[] };
+const shapes = ["text", "empty-array", "boolean", "oid", "commands-results", "same-head", "https-url"];
+export function validateLifecycle(raw: unknown): Definition {
+  demand(object(raw) && Object.keys(raw).every(key => ["name", "stages"].includes(key)) && text(raw.name) && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(raw.name) && raw.name.length <= 64 && Array.isArray(raw.stages) && raw.stages.length >= 2, "Invalid lifecycle definition");
+  const seen = new Set<string>();
+  for (const entry of raw.stages) {
+    demand(object(entry) && Object.keys(entry).every(key => ["name", "evidence", "complete_when"].includes(key)) && text(entry.name) && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(entry.name) && !seen.has(entry.name), "Invalid or duplicate lifecycle stage");
+    seen.add(entry.name);
+    demand(object(entry.evidence) && Object.keys(entry.evidence).length > 0 && Object.entries(entry.evidence).every(([key, shape]) => /^[a-z][a-z0-9_]*$/.test(key) && typeof shape === "string" && shapes.includes(shape)), "Invalid lifecycle evidence shapes");
+    if (Object.values(entry.evidence).includes("same-head")) demand(entry.evidence.head === "oid", "same-head evidence requires an oid head");
+    if (entry.complete_when !== undefined) demand(object(entry.complete_when) && Object.keys(entry.complete_when).length === 2 && entry.complete_when.equals === false && typeof entry.complete_when.key === "string" && entry.evidence[entry.complete_when.key] === "boolean", "Invalid lifecycle completion condition");
+  }
+  demand(raw.stages[0].name === "intake" && Object.keys(raw.stages[0].evidence).length === 1 && raw.stages[0].evidence.title === "text", "Lifecycle must start with intake.title text");
+  const ready = raw.stages.findIndex(entry => entry.name === "merge-ready"), merged = raw.stages.findIndex(entry => entry.name === "merged");
+  demand(merged < 0 || ready >= 0 && ready < merged && raw.stages[ready].evidence.head === "oid" && raw.stages[ready].evidence.ready_to_merge === "same-head" && raw.stages[merged].evidence.head === "oid", "Merged requires an earlier exact-head merge-ready gate");
+  return raw as Definition;
+}
+
+let definition: Definition, stages: string[], required: Record<string, string[]>;
+function configure(path: string) {
+  definition = validateLifecycle(JSON.parse(readFileSync(path, "utf8")));
+  stages = definition.stages.map(entry => entry.name);
+  required = Object.fromEntries(definition.stages.map(entry => [entry.name, Object.keys(entry.evidence)]));
+}
 const HELP = `Usage: bun lifecycle.ts <command> [options]
 
 Commands:
@@ -34,8 +46,7 @@ Options:
   -h, --help     Show help without reading or creating state
 
 Evidence: repeat JSON objects or key=text values; duplicate/unknown keys fail.
-Example: advance grill --evidence '{"open_questions":[]}'
-Example: advance aligned --evidence 'spec=path/to/spec' --evidence 'approval=host receipt'
+Use the stages and evidence keys declared in the skill's lifecycle.json.
 See SKILL.md for required keys and structured values. Evidence records claims,
 not authenticated approvals or live checks. Never store credentials or payloads.
 
@@ -43,8 +54,8 @@ Default: <git rev-parse --absolute-git-dir>/lifecycle/<run-id>.json.
 start prints the generated run id and absolute state path. With one run, later
 commands select it automatically; with several, use --run or --state explicitly.
 Successful data commands print one JSON object. Errors go to stderr, exit 1.
-check prints a JSON report even when incomplete. A merged run is complete only
-when deploy_triggered=false; otherwise deployed evidence is required.
+check prints a JSON report even when incomplete. Completion follows lifecycle.json.
+The vendored checker reads ../lifecycle.json relative to its own Tools directory.
 `;
 const object = (value: unknown): value is Evidence => value !== null && typeof value === "object" && !Array.isArray(value);
 const text = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0;
@@ -54,12 +65,13 @@ function demand(ok: unknown, message: string): asserts ok { if (!ok) throw new E
 function missing(stage: Stage, evidence: Evidence): string[] {
   return required[stage].filter(key => {
     const value = evidence[key];
-    if (key === "open_questions") return !Array.isArray(value) || value.length !== 0;
-    if (key === "deploy_triggered") return typeof value !== "boolean";
-    if (key === "head" || key === "merge_commit") return !oid(value);
-    if (key === "commands_results") return !Array.isArray(value) || value.length === 0 || value.some(row => !object(row) || !text(row.command) || !text(row.result));
-    if (key === "ready_to_merge") return !object(value) || value.head !== evidence.head || !text(value.source);
-    if (key === "pr_url") {
+    const shape = definition.stages.find(entry => entry.name === stage)!.evidence[key];
+    if (shape === "empty-array") return !Array.isArray(value) || value.length !== 0;
+    if (shape === "boolean") return typeof value !== "boolean";
+    if (shape === "oid") return !oid(value);
+    if (shape === "commands-results") return !Array.isArray(value) || value.length === 0 || value.some(row => !object(row) || !text(row.command) || !text(row.result));
+    if (shape === "same-head") return !object(value) || value.head !== evidence.head || !text(value.source);
+    if (shape === "https-url") {
       if (!text(value)) return true;
       try { return new URL(value).protocol !== "https:"; } catch { return true; }
     }
@@ -70,21 +82,27 @@ function missing(stage: Stage, evidence: Evidence): string[] {
 function load(path: string): Run {
   const raw: unknown = JSON.parse(readFileSync(path, "utf8"));
   demand(object(raw) && raw.version === 1 && text(raw.id) && text(raw.title) && Array.isArray(raw.stages) && raw.stages.length > 0 && raw.stages.length <= stages.length, "Invalid lifecycle state or unsupported version");
+  demand(raw.lifecycle === definition.name || raw.lifecycle === undefined && definition.name === "idea-to-merge", "Lifecycle state belongs to a different lifecycle");
   raw.stages.forEach((entry, index) => {
     demand(object(entry) && entry.stage === stages[index] && object(entry.evidence), "Invalid lifecycle stage history: stages must be contiguous from intake");
     demand(Object.keys(entry.evidence).every(key => required[stages[index]!].includes(key)), `Unknown evidence key in ${entry.stage}`);
   });
   const run = raw as Run;
   demand(run.stages[0]!.evidence.title === run.title, "Invalid lifecycle title evidence");
-  const merged = run.stages[8];
-  if (merged) demand(merged.evidence.head === run.stages[7]!.evidence.head, "Merged head differs from the merge-ready head");
-  if (run.stages[9]) demand(merged!.evidence.deploy_triggered === true, "No deployment was triggered by this merge");
+  const merged = run.stages.find(entry => entry.stage === "merged");
+  const ready = run.stages.find(entry => entry.stage === "merge-ready");
+  if (merged) demand(merged.evidence.head === ready!.evidence.head, "Merged head differs from the merge-ready head");
+  for (let index = 0; index < run.stages.length - 1; index++) {
+    const condition = definition.stages[index]!.complete_when;
+    if (condition) demand(run.stages[index]!.evidence[condition.key] !== condition.equals, "No deployment was triggered by this merge");
+  }
   return run;
 }
 
 function report(path: string, run: Run) {
   const last = run.stages.at(-1)!.stage;
-  const next = last === "merged" && run.stages[8]!.evidence.deploy_triggered === false ? null : stages[run.stages.length] ?? null;
+  const condition = definition.stages[run.stages.length - 1]!.complete_when;
+  const next = condition && run.stages.at(-1)!.evidence[condition.key] === condition.equals ? null : stages[run.stages.length] ?? null;
   const absent = run.stages.flatMap(entry => missing(entry.stage, entry.evidence));
   if (next) absent.push(...required[next].map(key => `${next}.${key}`));
   return { run: run.id, title: run.title, state: path, stage: last, completed: run.stages.map(entry => entry.stage), next, missing: absent, complete: absent.length === 0 && next === null };
@@ -115,6 +133,7 @@ function main() {
     title: { type: "string" }, run: { type: "string" }, state: { type: "string" }, evidence: { type: "string", multiple: true }, help: { type: "boolean", short: "h" },
   } });
   if (values.help) { console.log(HELP); return; }
+  configure(resolve(import.meta.dir, "../lifecycle.json"));
   const [command, target] = positionals;
   demand(command && ["start", "status", "advance", "check"].includes(command), "Expected start, status, advance or check; use --help");
   demand(positionals.length === (command === "advance" ? 2 : 1), "Unexpected or missing positional argument");
@@ -161,7 +180,7 @@ function main() {
   try {
     let run: Run;
     if (command === "start") {
-      run = { version: 1, id: id!, title: values.title!, stages: [{ stage: "intake", evidence: { title: values.title! } }] };
+      run = { version: 1, lifecycle: definition.name, id: id!, title: values.title!, stages: [{ stage: "intake", evidence: { title: values.title! } }] };
       writeFileSync(path, JSON.stringify(run, null, 2) + "\n", { flag: "wx", mode: 0o600 });
     } else {
       run = load(path);
@@ -170,7 +189,8 @@ function main() {
       demand(current.next === target, `Cannot advance to ${target}; next stage is ${current.next ?? "none (run complete)"}`);
       const absent = [...run.stages.flatMap(entry => missing(entry.stage, entry.evidence)), ...missing(target as Stage, evidence!)];
       demand(absent.length === 0, `Missing or invalid evidence: ${absent.join(", ")}`);
-      if (target === "merged") demand(evidence!.head === run.stages[7]!.evidence.head, "Merged head differs from the merge-ready head");
+      const ready = run.stages.find(entry => entry.stage === "merge-ready");
+      if (target === "merged") demand(evidence!.head === ready!.evidence.head, "Merged head differs from the merge-ready head");
       run.stages.push({ stage: target as Stage, evidence: evidence! });
       const temporary = `${path}.${randomUUID()}.tmp`;
       try {

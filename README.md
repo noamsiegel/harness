@@ -89,7 +89,7 @@ bun scripts/check.ts
 bun scripts/check-rules.ts
 bun scripts/check-copies.ts
 bun test ./scripts
-bun test skills/idea-to-merge/Tools
+bun test shared skills/idea-to-merge/Tools
 cd skills/create-video/Tools && bun test
 ```
 
