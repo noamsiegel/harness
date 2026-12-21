@@ -1,6 +1,6 @@
 # Harness
 
-Reusable skills, rules, bots, lifecycles and read gates for agent harnesses.
+Reusable skills, rules, bots, runbooks and read gates for agent harnesses.
 
 For Claude Code, Codex, Gemini CLI, OMP and other Agent Skills-compatible harnesses. Install only the skills you need.
 
@@ -51,9 +51,9 @@ Portable `BOT.md` definitions cover mission, triggers, skills, escalation, feedb
 
 No runner service is included. Follow [create-bot's wiring contract](skills/create-bot/references/bot-format.md#harness-wiring); activation requires approval, and unsupported triggers stay disabled.
 
-## Lifecycles
+## Runbooks
 
-Lifecycle skills take one piece of work from start to merged and verified, recording each stage in a local checker (Bun and Git): [build-feature](skills/build-feature/SKILL.md) for new builds, [fix-bug](skills/fix-bug/SKILL.md) for incidents, [address-pr-feedback](skills/address-pr-feedback/SKILL.md) for review feedback. State records progress, not permission; repository review and deployment gates still apply.
+Runbook skills take one piece of work from start to merged and verified, recording each stage in a local checker (Bun and Git): [build-feature](skills/build-feature/SKILL.md) for new builds, [fix-bug](skills/fix-bug/SKILL.md) for incidents, [address-pr-feedback](skills/address-pr-feedback/SKILL.md) for review feedback. State records progress, not permission; repository review and deployment gates still apply.
 
 ## Install per harness
 

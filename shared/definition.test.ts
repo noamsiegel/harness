@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { validateLifecycle } from "./lifecycle.ts";
+import { validateRunbook } from "./runbook.ts";
 
 const valid = { name: "demo", stages: [{ name: "intake", evidence: { title: "text" } }, { name: "done", evidence: { proof: "text" } }] };
 const invalid: [string, unknown][] = [
@@ -15,5 +15,5 @@ const invalid: [string, unknown][] = [
   ["intake", { ...valid, stages: [{ name: "start", evidence: { title: "text" } }, valid.stages[1]] }],
   ["merge gate", { ...valid, stages: [valid.stages[0], { name: "merged", evidence: { head: "oid" } }] }],
 ];
-test("valid definition retains its stage and evidence contract", () => { expect(validateLifecycle(valid)).toEqual(valid); });
-for (const [name, value] of invalid) test(`definition rejects ${name}`, () => { expect(() => validateLifecycle(value)).toThrow(); });
+test("valid definition retains its stage and evidence contract", () => { expect(validateRunbook(valid)).toEqual(valid); });
+for (const [name, value] of invalid) test(`definition rejects ${name}`, () => { expect(() => validateRunbook(value)).toThrow(); });

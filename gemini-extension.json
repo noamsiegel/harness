@@ -1,5 +1,5 @@
 {
   "name": "harness",
   "version": "0.1.0",
-  "description": "Skills, rules, bots, lifecycles and read gates for agent harnesses."
+  "description": "Skills, rules, bots, runbooks and read gates for agent harnesses."
 }

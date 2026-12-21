@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 import { readFile, readdir, realpath, stat, writeFile } from "node:fs/promises";
 import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
-import { validateLifecycle } from "../shared/lifecycle.ts";
+import { validateRunbook } from "../shared/runbook.ts";
 import { syncRules } from "./check-rules";
 
 const fields: Record<string, true> = { name: true, description: true, license: true, compatibility: true, metadata: true, "allowed-tools": true };
@@ -182,18 +182,18 @@ export async function checkRepo(root: string, write = false): Promise<{ failures
     } catch (error) { fail(file, 1, `cannot read skill: ${error instanceof Error ? error.message : error}`); }
     try { if (!(await stat(join(root, "skills", name, "LICENSE"))).isFile()) throw new Error("not a file"); }
     catch { fail(file, 1, "skill requires a LICENSE file"); }
-    const definitionPath = join(root, "skills", name, "lifecycle.json");
-    const checkerPath = join(root, "skills", name, "Tools/lifecycle.ts");
+    const definitionPath = join(root, "skills", name, "runbook.json");
+    const checkerPath = join(root, "skills", name, "Tools/runbook.ts");
     const present = async (path: string) => { try { await stat(path); return true; } catch (error) { if (record(error) && error.code === "ENOENT") return false; throw error; } };
     if (await present(definitionPath) || await present(checkerPath)) {
       try {
-        const definition = validateLifecycle(JSON.parse(await readFile(definitionPath, "utf8")));
-        if (definition.name !== name) throw new Error("lifecycle name must match skill directory");
-      } catch (error) { fail(`skills/${name}/lifecycle.json`, 1, `invalid lifecycle: ${error instanceof Error ? error.message : error}`); }
+        const definition = validateRunbook(JSON.parse(await readFile(definitionPath, "utf8")));
+        if (definition.name !== name) throw new Error("runbook name must match skill directory");
+      } catch (error) { fail(`skills/${name}/runbook.json`, 1, `invalid runbook: ${error instanceof Error ? error.message : error}`); }
       try {
-        const [source, vendored] = await Promise.all([readFile(join(root, "shared/lifecycle.ts")), readFile(checkerPath)]);
-        if (!source.equals(vendored)) fail(`skills/${name}/Tools/lifecycle.ts`, 1, "lifecycle checker drift; run bun scripts/sync-lifecycle.ts");
-      } catch (error) { fail(`skills/${name}/Tools/lifecycle.ts`, 1, `cannot compare lifecycle checker: ${error instanceof Error ? error.message : error}`); }
+        const [source, vendored] = await Promise.all([readFile(join(root, "shared/runbook.ts")), readFile(checkerPath)]);
+        if (!source.equals(vendored)) fail(`skills/${name}/Tools/runbook.ts`, 1, "runbook checker drift; run bun scripts/sync-runbook.ts");
+      } catch (error) { fail(`skills/${name}/Tools/runbook.ts`, 1, `cannot compare runbook checker: ${error instanceof Error ? error.message : error}`); }
     }
   }
   let bots: string[] = [];

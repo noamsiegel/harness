@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 
 const mutants = [
-  { name: "help output", before: "Usage: bun lifecycle.ts", after: "Wrong usage", test: "help is read-only" },
+  { name: "help output", before: "Usage: bun runbook.ts", after: "Wrong usage", test: "help is read-only" },
   { name: "positional validation", before: 'positionals.length === (command === "advance" ? 2 : 1)', after: "true", test: "invalid CLI inputs" },
   { name: "empty state path", before: "values.state === undefined || text(values.state)", after: "true", test: "invalid CLI inputs" },
   { name: "exclusive selection", before: "!(values.state !== undefined && values.run !== undefined)", after: "true", test: "invalid CLI inputs" },
@@ -31,9 +31,9 @@ const mutants = [
   { name: "never overwrite", before: 'writeFileSync(path, JSON.stringify(run, null, 2) + "\\n", { flag: "wx", mode: 0o600 });', after: 'writeFileSync(path, JSON.stringify(run, null, 2) + "\\n", { flag: "w", mode: 0o600 });', test: "start never overwrites" },
   { name: "writer exclusion", before: 'openSync(lock, "wx", 0o600)', after: 'openSync(lock, "w", 0o600)', test: "writer locks reject" },
   { name: "explicit relative path", before: "path = resolve(values.state)", after: 'path = resolve("wrong", values.state)', test: "relative explicit state" },
-  { name: "ambiguous selection", before: 'files.length === 1, `Multiple lifecycle runs', after: 'true, `Multiple lifecycle runs', test: "Git discovery supports multiple runs" },
+  { name: "ambiguous selection", before: 'files.length === 1, `Multiple runbook runs', after: 'true, `Multiple runbook runs', test: "Git discovery supports multiple runs" },
   { name: "worktree isolation", before: '"--absolute-git-dir"],', after: '"--git-common-dir"],', test: "linked worktrees keep separate" },
-  { name: "lifecycle identity", before: 'raw.lifecycle === definition.name || raw.lifecycle === undefined && definition.name === "build-feature"', after: "true", test: "state identity prevents" },
+  { name: "runbook identity", before: 'raw.runbook === definition.name || raw.runbook === undefined && definition.name === "build-feature"', after: "true", test: "state identity prevents" },
 ];
 
 // Mutate each required key independently, without changing accepted keys or the
@@ -48,18 +48,18 @@ for (const [stage, keys] of Object.entries(evidenceKeys)) for (const key of keys
 });
 
 for (const mutant of mutants) test(`mutation: ${mutant.name}`, async () => {
-  const root = await mkdtemp(join(tmpdir(), "lifecycle-mutant-"));
+  const root = await mkdtemp(join(tmpdir(), "runbook-mutant-"));
   try {
     await mkdir(join(root, "shared"), { recursive: true });
     await mkdir(join(root, "skills/build-feature"), { recursive: true });
-    await copyFile(join(import.meta.dir, "../skills/build-feature/lifecycle.json"), join(root, "skills/build-feature/lifecycle.json"));
-    await copyFile(join(import.meta.dir, "lifecycle.test.ts"), join(root, "shared/lifecycle.test.ts"));
-    const source = await readFile(join(import.meta.dir, "lifecycle.ts"), "utf8");
+    await copyFile(join(import.meta.dir, "../skills/build-feature/runbook.json"), join(root, "skills/build-feature/runbook.json"));
+    await copyFile(join(import.meta.dir, "runbook.test.ts"), join(root, "shared/runbook.test.ts"));
+    const source = await readFile(join(import.meta.dir, "runbook.ts"), "utf8");
     if (!source.includes(mutant.before)) throw new Error(`Mutation location changed: ${mutant.name}`);
     const changed = source.replace(mutant.before, mutant.after);
     new Bun.Transpiler({ loader: "ts" }).transformSync(changed);
-    await writeFile(join(root, "shared/lifecycle.ts"), changed);
-    const child = Bun.spawn([process.execPath, "test", "shared/lifecycle.test.ts", "--test-name-pattern", mutant.test], { cwd: root, stdout: "pipe", stderr: "pipe" });
+    await writeFile(join(root, "shared/runbook.ts"), changed);
+    const child = Bun.spawn([process.execPath, "test", "shared/runbook.test.ts", "--test-name-pattern", mutant.test], { cwd: root, stdout: "pipe", stderr: "pipe" });
     const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
     expect({ rejected: code !== 0, failedTest: /1 fail/.test(stdout + stderr) }).toEqual({ rejected: true, failedTest: true });
   } finally { await rm(root, { recursive: true, force: true }); }

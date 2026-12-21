@@ -1,6 +1,6 @@
 {
   "name": "harness",
-  "description": "Skills, rules, bots, lifecycles and read gates for agent harnesses.",
+  "description": "Skills, rules, bots, runbooks and read gates for agent harnesses.",
   "owner": {
     "name": "Noam Siegel"
   },

@@ -83,17 +83,17 @@ const steps: [string, Record<string, unknown>][] = [
   ]
 ];
 test("scratch Git run refuses skipped and missing gates, then completes its declared contract", async () => {
-  const root = await mkdtemp(join(tmpdir(), "lifecycle-contract-"));
+  const root = await mkdtemp(join(tmpdir(), "runbook-contract-"));
   const env = { ...process.env, GIT_DIR: undefined, GIT_WORK_TREE: undefined, GIT_INDEX_FILE: undefined };
-  const invoke = (args: string[]) => Bun.spawnSync([process.execPath, join(import.meta.dir, "lifecycle.ts"), ...args], { cwd: root, env, stdout: "pipe", stderr: "pipe" });
+  const invoke = (args: string[]) => Bun.spawnSync([process.execPath, join(import.meta.dir, "runbook.ts"), ...args], { cwd: root, env, stdout: "pipe", stderr: "pipe" });
   try {
     const git = Bun.spawnSync(["git", "init", "-q", root], { env, stdout: "pipe", stderr: "pipe" });
     if (git.exitCode) throw new Error(git.stderr.toString());
-    const start = invoke(["start", "--title", "Invented lifecycle exercise"]);
+    const start = invoke(["start", "--title", "Invented runbook exercise"]);
     expect(start.exitCode).toBe(0);
     const initial = JSON.parse(start.stdout.toString());
     const skip = invoke(["advance", steps[1]![0], "--evidence", JSON.stringify(steps[1]![1])]);
-    expect([skip.exitCode, skip.stderr.toString().trim()]).toEqual([1, `lifecycle: Cannot advance to ${steps[1]![0]}; next stage is ${steps[0]![0]}`]);
+    expect([skip.exitCode, skip.stderr.toString().trim()]).toEqual([1, `runbook: Cannot advance to ${steps[1]![0]}; next stage is ${steps[0]![0]}`]);
     for (const [stage, evidence] of steps) {
       const before = await readFile(initial.state, "utf8");
       for (const key of Object.keys(evidence)) {

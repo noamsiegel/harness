@@ -15,12 +15,12 @@ If local/instructions.md exists beside this file, read it before acting; it hold
 
 ## Start and resume
 
-1. If a personal lifecycle adapter is installed (`lifecycles-<user>`), load it. Its envelope cannot overrule host/repository requirements. Repositories with non-PR delivery keep their own workflow; do not manufacture PR evidence.
-2. From the target worktree run `bun <skill>/Tools/lifecycle.ts start --title "TITLE"`. Retain its run ID and absolute state path in the authoritative issue or handoff. Explicit invocation is `/address-pr-feedback`, `$address-pr-feedback` or `/skill:address-pr-feedback` according to host; installation alone does not install a trigger.
+1. If a personal runbook adapter is installed (`runbooks-<user>`), load it. Its envelope cannot overrule host/repository requirements. Repositories with non-PR delivery keep their own workflow; do not manufacture PR evidence.
+2. From the target worktree run `bun <skill>/Tools/runbook.ts start --title "TITLE"`. Retain its run ID and absolute state path in the authoritative issue or handoff. Explicit invocation is `/address-pr-feedback`, `$address-pr-feedback` or `/skill:address-pr-feedback` according to host; installation alone does not install a trigger.
 3. Resume with the full checker prefix and `status --run ID`, then `check --run ID`; inspect original evidence producers, not only stored claims.
 4. Finish each stage's procedure, then `advance STAGE --run ID --evidence JSON_OR_KEY=TEXT` and `check --run ID`. Incomplete check exits 1 and lists the next gate. Never skip, re-advance or hand-edit stages. If a later edit invalidates a gate, repeat the procedure and retain fresh evidence in the authoritative review record; start a new run when an immutable stage record must change.
 
-Run `--help` for syntax. State is local to the worktree's Git directory under `lifecycle/<run-id>.json`, not tracked project files. Multiple runs need explicit selection. `--state PATH` replaces Git discovery for isolated exercises. Exclusive adjacent locks and atomic replacement protect writers; inspect abandoned locks before removing them. New state binds its lifecycle name and cannot be resumed through another lifecycle's checker.
+Run `--help` for syntax. State is local to the worktree's Git directory under `runbook/<run-id>.json`, not tracked project files. Multiple runs need explicit selection. `--state PATH` replaces Git discovery for isolated exercises. Exclusive adjacent locks and atomic replacement protect writers; inspect abandoned locks before removing them. New state binds its runbook name and cannot be resumed through another runbook's checker.
 
 ## Stages
 
@@ -39,7 +39,7 @@ Run `--help` for syntax. State is local to the worktree's Git directory under `l
 
 ## Evidence and authority
 
-The [definition](lifecycle.json) owns ordered stages, required keys and value shapes. Values are nonempty text references or observations unless listed below. Use repeated JSON objects or `key=text` arguments; duplicate and unknown keys fail. Store concise producer references and observed results, never secrets, private payloads or inferred approvals.
+The [definition](runbook.json) owns ordered stages, required keys and value shapes. Values are nonempty text references or observations unless listed below. Use repeated JSON objects or `key=text` arguments; duplicate and unknown keys fail. Store concise producer references and observed results, never secrets, private payloads or inferred approvals.
 
 - `head` and `merge_commit`: full lowercase 40- or 64-character Git object IDs.
 - `commands_results`: nonempty array of `{"command":"exact command","result":"observed result"}`.
@@ -54,4 +54,4 @@ By default proceed with local investigation, implementation, tests and routine t
 
 Always ask before production data writes/destructive migrations; infrastructure, Terraform, auth or permission changes (including auto-applied roots); other messages to people or sharing/publishing; loosening safety/validation/approval controls; new spending, paid APIs or costly runs. Separate manual deploys need their own approval. Resolve product, scope and disagreement with the user; ask about implementation design only for genuine root alternatives with materially different long-term regret.
 
-Read [fix-bug's diagnosis method](../fix-bug/Workflows/diagnose.md) for root corrections without starting another lifecycle and [ship-change](../ship-change/SKILL.md) for verification, readiness, merge and deployment. This skill owns review inventory, classification and replies; stage files add the lifecycle's evidence transitions. Repository-owned live procedures and gates remain authoritative.
+Read [fix-bug's diagnosis method](../fix-bug/Workflows/diagnose.md) for root corrections without starting another runbook and [ship-change](../ship-change/SKILL.md) for verification, readiness, merge and deployment. This skill owns review inventory, classification and replies; stage files add the runbook's evidence transitions. Repository-owned live procedures and gates remain authoritative.

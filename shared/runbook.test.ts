@@ -19,11 +19,11 @@ const steps: [string, Record<string, unknown>][] = [
 type Result = { code: number; stdout: string; stderr: string };
 type Context = { root: string; state: string; invoke: (args: string[], cwd?: string) => Promise<Result>; advance: (index: number, evidence?: Record<string, unknown>) => Promise<Result>; through: (count: number) => Promise<void> };
 async function fixture(run: (context: Context) => Promise<void>) {
-  const root = await realpath(await mkdtemp(join(tmpdir(), "idea-lifecycle-"))), state = join(root, "private", "run.json");
-  const installation = await mkdtemp(join(tmpdir(), "lifecycle-install-")), tools = join(installation, "Tools"), cli = join(tools, "lifecycle.ts");
+  const root = await realpath(await mkdtemp(join(tmpdir(), "idea-runbook-"))), state = join(root, "private", "run.json");
+  const installation = await mkdtemp(join(tmpdir(), "runbook-install-")), tools = join(installation, "Tools"), cli = join(tools, "runbook.ts");
   await mkdir(tools, { recursive: true });
-  await copyFile(join(import.meta.dir, "lifecycle.ts"), cli);
-  await copyFile(join(import.meta.dir, "../skills/build-feature/lifecycle.json"), join(installation, "lifecycle.json"));
+  await copyFile(join(import.meta.dir, "runbook.ts"), cli);
+  await copyFile(join(import.meta.dir, "../skills/build-feature/runbook.json"), join(installation, "runbook.json"));
   const invoke = async (args: string[], cwd = root) => {
     const child = Bun.spawn([process.execPath, cli, ...args], { cwd, env: { ...process.env, GIT_DIR: undefined, GIT_WORK_TREE: undefined, GIT_INDEX_FILE: undefined }, stdout: "pipe", stderr: "pipe" });
     const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
@@ -48,7 +48,7 @@ function git(root: string, ...args: string[]) {
 test("help is read-only outside Git", async () => {
   await fixture(async ({ root, state, invoke }) => {
     const result = await invoke(["start", "--help", "--state", state]);
-    expect({ code: result.code, stderr: result.stderr, usage: result.stdout.startsWith("Usage: bun lifecycle.ts"), stateExists: existsSync(join(root, "private")) }).toEqual({ code: 0, stderr: "", usage: true, stateExists: false });
+    expect({ code: result.code, stderr: result.stderr, usage: result.stdout.startsWith("Usage: bun runbook.ts"), stateExists: existsSync(join(root, "private")) }).toEqual({ code: 0, stderr: "", usage: true, stateExists: false });
   });
 });
 
@@ -57,7 +57,7 @@ test("invalid CLI inputs fail before effects", async () => {
     const inputs = [[], ["wat"], ["start"], ["start", "--title", " "], ["status", "extra"], ["status", "--title", "x"], ["start", "--title", "x", "--run", "x"], ["status", "--run", "../escape"], ["status", "--state", state, "--run", "x"], ["start", "--title", "x", "--state", ""], ["status", "--evidence", "x=y"], ["status", "--unknown"], ["advance", "unknown"], ["advance", "grill", "--evidence", "not a key"], ["advance", "grill", "--evidence", "{broken"], ["advance", "grill", "--evidence", '{"typo":true}'], ["advance", "grill", "--evidence", '{"open_questions":[]}', "--evidence", '{"open_questions":[]}']];
     const diagnostics = ["Expected start", "Expected start", "--title is required", "--title is required", "positional argument", "--title is required", "--title is required", "Invalid --run", "not both", "nonempty path", "only valid with advance", "Unknown option", "Unknown stage", "key=text", "JSON", "Unknown evidence key", "Duplicate evidence key"];
     const observed = [];
-    for (const [index, args] of inputs.entries()) { const result = await invoke([...args, ...(args.includes("--state") || args.includes("--run") ? [] : ["--state", state])]); observed.push([result.code, result.stdout, result.stderr.startsWith("lifecycle:") && result.stderr.includes(diagnostics[index]!)]); }
+    for (const [index, args] of inputs.entries()) { const result = await invoke([...args, ...(args.includes("--state") || args.includes("--run") ? [] : ["--state", state])]); observed.push([result.code, result.stdout, result.stderr.startsWith("runbook:") && result.stderr.includes(diagnostics[index]!)]); }
     expect({ observed, directoryExists: existsSync(join(root, "private")) }).toEqual({ observed: inputs.map(() => [1, "", true]), directoryExists: false });
   });
 });
@@ -67,7 +67,7 @@ test("start and status expose the intake and missing next evidence", async () =>
     const start = await invoke(["start", "--title", "Example build", "--state", state]);
     const status = await invoke(["status", "--state", state]), check = await invoke(["check", "--state", state]);
     const value = json(start), stored = JSON.parse(await readFile(state, "utf8"));
-    expect({ startCode: start.code, id: /^[a-f0-9-]{36}$/.test(value.run), statusCode: status.code, same: status.stdout === start.stdout && check.stdout === status.stdout, checkCode: check.code, stderr: start.stderr + status.stderr + check.stderr, report: { ...value, run: "generated" }, stored: { ...stored, id: "generated" }, mode: (await stat(state)).mode & 0o777 }).toEqual({ startCode: 0, id: true, statusCode: 0, same: true, checkCode: 1, stderr: "", report: { run: "generated", title: "Example build", state, stage: "intake", completed: ["intake"], next: "grill", missing: ["grill.open_questions"], complete: false }, stored: { version: 1, lifecycle: "build-feature", id: "generated", title: "Example build", stages: [{ stage: "intake", evidence: { title: "Example build" } }] }, mode: 0o600 });
+    expect({ startCode: start.code, id: /^[a-f0-9-]{36}$/.test(value.run), statusCode: status.code, same: status.stdout === start.stdout && check.stdout === status.stdout, checkCode: check.code, stderr: start.stderr + status.stderr + check.stderr, report: { ...value, run: "generated" }, stored: { ...stored, id: "generated" }, mode: (await stat(state)).mode & 0o777 }).toEqual({ startCode: 0, id: true, statusCode: 0, same: true, checkCode: 1, stderr: "", report: { run: "generated", title: "Example build", state, stage: "intake", completed: ["intake"], next: "grill", missing: ["grill.open_questions"], complete: false }, stored: { version: 1, runbook: "build-feature", id: "generated", title: "Example build", stages: [{ stage: "intake", evidence: { title: "Example build" } }] }, mode: 0o600 });
   });
 });
 
@@ -77,7 +77,7 @@ test("skip missing evidence and re-advance are refused without rewriting", async
     const before = await readFile(state, "utf8"), skip = await advance(1), absent = await invoke(["advance", "grill", "--state", state]);
     const unchanged = await readFile(state, "utf8") === before;
     const passed = await advance(0), recorded = await readFile(state, "utf8"), repeat = await advance(0);
-    expect({ skip: [skip.code, skip.stderr.trim()], absent: [absent.code, absent.stderr.trim()], unchanged, pass: passed.code, repeat: [repeat.code, repeat.stderr.trim()], repeatUnchanged: await readFile(state, "utf8") === recorded }).toEqual({ skip: [1, "lifecycle: Cannot advance to aligned; next stage is grill"], absent: [1, "lifecycle: Missing or invalid evidence: grill.open_questions"], unchanged: true, pass: 0, repeat: [1, "lifecycle: Stage grill is already recorded; re-advance is refused"], repeatUnchanged: true });
+    expect({ skip: [skip.code, skip.stderr.trim()], absent: [absent.code, absent.stderr.trim()], unchanged, pass: passed.code, repeat: [repeat.code, repeat.stderr.trim()], repeatUnchanged: await readFile(state, "utf8") === recorded }).toEqual({ skip: [1, "runbook: Cannot advance to aligned; next stage is grill"], absent: [1, "runbook: Missing or invalid evidence: grill.open_questions"], unchanged: true, pass: 0, repeat: [1, "runbook: Stage grill is already recorded; re-advance is refused"], repeatUnchanged: true });
   });
 });
 
@@ -141,7 +141,7 @@ test("merged without triggered deployment completes but refuses deployed", async
   await fixture(async ({ state, invoke, advance, through }) => {
     await through(8);
     const check = await invoke(["check", "--state", state]), value = json(check), deployed = await advance(8);
-    expect({ checkCode: check.code, stage: value.stage, complete: value.complete, next: value.next, missing: value.missing, deployCode: deployed.code, deployError: deployed.stderr.trim() }).toEqual({ checkCode: 0, stage: "merged", complete: true, next: null, missing: [], deployCode: 1, deployError: "lifecycle: Cannot advance to deployed; next stage is none (run complete)" });
+    expect({ checkCode: check.code, stage: value.stage, complete: value.complete, next: value.next, missing: value.missing, deployCode: deployed.code, deployError: deployed.stderr.trim() }).toEqual({ checkCode: 0, stage: "merged", complete: true, next: null, missing: [], deployCode: 1, deployError: "runbook: Cannot advance to deployed; next stage is none (run complete)" });
   });
 });
 
@@ -158,7 +158,7 @@ test("merge evidence cannot use a different head from readiness", async () => {
   await fixture(async ({ state, advance, through }) => {
     await through(7);
     const before = await readFile(state, "utf8"), result = await advance(7, { ...steps[7]![1], head: merged });
-    expect({ code: result.code, error: result.stderr.trim(), unchanged: await readFile(state, "utf8") === before }).toEqual({ code: 1, error: "lifecycle: Merged head differs from the merge-ready head", unchanged: true });
+    expect({ code: result.code, error: result.stderr.trim(), unchanged: await readFile(state, "utf8") === before }).toEqual({ code: 1, error: "runbook: Merged head differs from the merge-ready head", unchanged: true });
   });
 });
 
@@ -168,7 +168,7 @@ test("check reports previously damaged evidence and blocks further advancement",
     const run = JSON.parse(await readFile(state, "utf8")); run.stages[1].evidence = {};
     await writeFile(state, JSON.stringify(run));
     const check = await invoke(["check", "--state", state]), result = await advance(1);
-    expect({ code: check.code, missing: json(check).missing, advanceCode: result.code, error: result.stderr.trim() }).toEqual({ code: 1, missing: ["grill.open_questions", "aligned.spec", "aligned.approval"], advanceCode: 1, error: "lifecycle: Missing or invalid evidence: grill.open_questions" });
+    expect({ code: check.code, missing: json(check).missing, advanceCode: result.code, error: result.stderr.trim() }).toEqual({ code: 1, missing: ["grill.open_questions", "aligned.spec", "aligned.approval"], advanceCode: 1, error: "runbook: Missing or invalid evidence: grill.open_questions" });
   });
 });
 
@@ -185,7 +185,7 @@ test("corrupt and unsupported state fails closed without rewriting", async () =>
     for (const value of variants) {
       await writeFile(state, value);
       const result = await invoke(["check", "--state", state]);
-      observed.push([result.code, result.stdout, result.stderr.startsWith("lifecycle:"), await readFile(state, "utf8") === value]);
+      observed.push([result.code, result.stdout, result.stderr.startsWith("runbook:"), await readFile(state, "utf8") === value]);
     }
     expect(observed).toEqual(variants.map(() => [1, "", true, true]));
   });
@@ -211,7 +211,7 @@ test("writer locks reject concurrent changes and preserve the existing lock", as
 test("relative explicit state works without Git and default discovery fails clearly", async () => {
   await fixture(async ({ root, invoke }) => {
     const absent = await invoke(["status"]), created = await invoke(["start", "--title", "isolated", "--state", "relative/run.json"]);
-    expect({ absent: [absent.code, absent.stderr.trim()], created: [created.code, json(created).state], gitExists: existsSync(join(root, ".git")) }).toEqual({ absent: [1, "lifecycle: Not in a Git worktree; use --state PATH for isolated state"], created: [0, join(root, "relative/run.json")], gitExists: false });
+    expect({ absent: [absent.code, absent.stderr.trim()], created: [created.code, json(created).state], gitExists: existsSync(join(root, ".git")) }).toEqual({ absent: [1, "runbook: Not in a Git worktree; use --state PATH for isolated state"], created: [0, join(root, "relative/run.json")], gitExists: false });
   });
 });
 
@@ -222,7 +222,7 @@ test("Git discovery supports multiple runs and explicit run selection", async ()
     await mkdir(join(root, "nested"));
     const single = await invoke(["status"], join(root, "nested")), second = json(await invoke(["start", "--title", "second"])), ambiguous = await invoke(["status"]);
     const selected = await invoke(["advance", "grill", "--run", first.run, "--evidence", '{"open_questions":[]}']), untouched = await invoke(["status", "--run", second.run]);
-    expect({ empty: [empty.code, empty.stderr.trim()], firstPath: first.state, singleRun: json(single).run, distinct: first.run !== second.run, ambiguous: [ambiguous.code, ambiguous.stderr.includes(first.run) && ambiguous.stderr.includes(second.run) && ambiguous.stderr.includes("--run ID")], selected: [selected.code, json(selected).stage], untouched: json(untouched).stage, files: (await readdir(join(root, ".git/lifecycle"))).sort(), tracked: git(root, "ls-files", "--others", "--exclude-standard") }).toEqual({ empty: [1, "lifecycle: No lifecycle runs; use start --title TITLE"], firstPath: join(root, ".git/lifecycle", `${first.run}.json`), singleRun: first.run, distinct: true, ambiguous: [1, true], selected: [0, "grill"], untouched: "intake", files: [`${first.run}.json`, `${second.run}.json`].sort(), tracked: "" });
+    expect({ empty: [empty.code, empty.stderr.trim()], firstPath: first.state, singleRun: json(single).run, distinct: first.run !== second.run, ambiguous: [ambiguous.code, ambiguous.stderr.includes(first.run) && ambiguous.stderr.includes(second.run) && ambiguous.stderr.includes("--run ID")], selected: [selected.code, json(selected).stage], untouched: json(untouched).stage, files: (await readdir(join(root, ".git/runbook"))).sort(), tracked: git(root, "ls-files", "--others", "--exclude-standard") }).toEqual({ empty: [1, "runbook: No runbook runs; use start --title TITLE"], firstPath: join(root, ".git/runbook", `${first.run}.json`), singleRun: first.run, distinct: true, ambiguous: [1, true], selected: [0, "grill"], untouched: "intake", files: [`${first.run}.json`, `${second.run}.json`].sort(), tracked: "" });
   });
 });
 
@@ -233,19 +233,19 @@ test("linked worktrees keep separate run state in their own git dir", async () =
     git(repo, "worktree", "add", "-q", "--detach", worktree);
     const first = json(await invoke(["start", "--title", "main checkout"], repo)), second = json(await invoke(["start", "--title", "linked checkout"], worktree));
     const gitDirectory = git(worktree, "rev-parse", "--absolute-git-dir");
-    expect({ firstPath: first.state, secondPath: second.state, separate: first.state !== second.state, mainRun: json(await invoke(["status"], repo)).run, linkedRun: json(await invoke(["status"], worktree)).run }).toEqual({ firstPath: join(repo, ".git/lifecycle", `${first.run}.json`), secondPath: join(gitDirectory, "lifecycle", `${second.run}.json`), separate: true, mainRun: first.run, linkedRun: second.run });
+    expect({ firstPath: first.state, secondPath: second.state, separate: first.state !== second.state, mainRun: json(await invoke(["status"], repo)).run, linkedRun: json(await invoke(["status"], worktree)).run }).toEqual({ firstPath: join(repo, ".git/runbook", `${first.run}.json`), secondPath: join(gitDirectory, "runbook", `${second.run}.json`), separate: true, mainRun: first.run, linkedRun: second.run });
   });
 });
 
-test("state identity prevents using another lifecycle checker and legacy idea runs remain readable", async () => {
+test("state identity prevents using another runbook checker and legacy idea runs remain readable", async () => {
   await fixture(async ({ state, invoke, through }) => {
     await through(0);
     const run = JSON.parse(await readFile(state, "utf8"));
-    run.lifecycle = "other-lifecycle";
+    run.runbook = "other-runbook";
     await writeFile(state, JSON.stringify(run));
     const wrong = await invoke(["status", "--state", state]);
-    expect([wrong.code, wrong.stderr.includes("different lifecycle")]).toEqual([1, true]);
-    delete run.lifecycle;
+    expect([wrong.code, wrong.stderr.includes("different runbook")]).toEqual([1, true]);
+    delete run.runbook;
     await writeFile(state, JSON.stringify(run));
     const legacy = await invoke(["status", "--state", state]);
     expect([legacy.code, json(legacy).next]).toEqual([0, "grill"]);

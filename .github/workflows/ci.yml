@@ -44,7 +44,7 @@ jobs:
         run: bun test
       - name: Test publish
         run: bun test skills/publish/Tools
-      - name: Test lifecycles
+      - name: Test runbooks
         run: bun test shared skills/build-feature/Tools skills/fix-bug/Tools skills/address-pr-feedback/Tools
       - name: Test shipping verification tools
         run: bun test skills/ship-change/scripts skills/close-session/scripts

@@ -80,7 +80,7 @@ Use `gh pr merge <PR> --squash --match-head-commit <head>` without admin bypass.
 
 ## Deployment verification
 
-For a merge-triggered deployment, follow the repository's coordination runbook and watch every required run and promotion belonging to the actual merge commit and intended environment. A separate manual deploy keeps its own approval and runbook; do not start one merely to complete a lifecycle.
+For a merge-triggered deployment, follow the repository's coordination runbook and watch every required run and promotion belonging to the actual merge commit and intended environment. A separate manual deploy keeps its own approval and runbook; do not start one merely to complete a runbook.
 
 Read actual health results, verify delivered behavior in the intended environment and confirm a usable rollback path. A successful build or staging-only run does not prove production promotion. On failure, retain the failed producer and follow recovery policy with approval for rollback or other gated writes. Unknown or failing health cannot pass.
 

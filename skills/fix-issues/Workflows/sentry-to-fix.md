@@ -22,7 +22,7 @@ If repository naming requires a tracking identifier, bind the ticket before deri
 
 ## 3. Hand off the root fix
 
-Give [fix-bug](../../fix-bug/SKILL.md) the selected source evidence, tracking record, assigned worktree, exact authorized scope and production pass criterion. It owns diagnosis, class-wide correction, regression prevention, focused verification and the repository's review/merge gates. Continue its one lifecycle rather than maintaining a second stage record. Do not claim a fix from title-based inference or symptom suppression.
+Give [fix-bug](../../fix-bug/SKILL.md) the selected source evidence, tracking record, assigned worktree, exact authorized scope and production pass criterion. It owns diagnosis, class-wide correction, regression prevention, focused verification and the repository's review/merge gates. Continue its one runbook rather than maintaining a second stage record. Do not claim a fix from title-based inference or symptom suppression.
 
 Before requesting the draft PR, retain root-cause evidence, changed revision, measured verification, explicit unverified limits and monitoring plan. The exact proposed PR payload should include representative and child Sentry links, tracking ticket, environment/activity evidence, Root / Fixed / Prevention / Verified, production pass criterion and unresolved-until-monitored policy. Prefer a draft PR. Create/update it only after the user approves the final target and payload unless the host/repository explicitly delegates that action. Read back its URL, draft state and head. PR creation never resolves Sentry.
 

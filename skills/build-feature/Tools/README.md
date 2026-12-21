@@ -1,13 +1,13 @@
-# Lifecycle checker
+# Runbook checker
 
 Requires Bun and Git; no package install or network access. From the target worktree:
 
 ```sh
-bun /path/to/build-feature/Tools/lifecycle.ts --help
-bun /path/to/build-feature/Tools/lifecycle.ts start --title "Build request"
-bun /path/to/build-feature/Tools/lifecycle.ts status --run RUN_ID
-bun /path/to/build-feature/Tools/lifecycle.ts advance grill --run RUN_ID --evidence '{"open_questions":[]}'
-bun /path/to/build-feature/Tools/lifecycle.ts check --run RUN_ID
+bun /path/to/build-feature/Tools/runbook.ts --help
+bun /path/to/build-feature/Tools/runbook.ts start --title "Build request"
+bun /path/to/build-feature/Tools/runbook.ts status --run RUN_ID
+bun /path/to/build-feature/Tools/runbook.ts advance grill --run RUN_ID --evidence '{"open_questions":[]}'
+bun /path/to/build-feature/Tools/runbook.ts check --run RUN_ID
 ```
 
 Use the run ID printed by start. Check intentionally exits 1 until the last required gate is complete, with missing evidence in JSON stdout. Read the [skill's stage table and evidence contract](../SKILL.md#stages) before advancing. A state record is not authorization or proof that an external action succeeded.
@@ -20,8 +20,8 @@ From the repository root:
 
 ```sh
 bun test shared skills/build-feature/Tools
-bun scripts/sync-lifecycle.ts
+bun scripts/sync-runbook.ts
 bun scripts/check.ts
 ```
 
-The checker is vendored byte-identically from `shared/lifecycle.ts` and reads this skill's `lifecycle.json`; standalone installs need no sibling skill. Edit the shared source, then sync; the repository check rejects drift or invalid definitions. Shared behavioral and mutation tests exercise required evidence, refused transitions, locking, linked worktrees and conditional deployment. The local smoke test exercises the installed copy with its own definition. All tests use invented local evidence, never PR/deploy services.
+The checker is vendored byte-identically from `shared/runbook.ts` and reads this skill's `runbook.json`; standalone installs need no sibling skill. Edit the shared source, then sync; the repository check rejects drift or invalid definitions. Shared behavioral and mutation tests exercise required evidence, refused transitions, locking, linked worktrees and conditional deployment. The local smoke test exercises the installed copy with its own definition. All tests use invented local evidence, never PR/deploy services.

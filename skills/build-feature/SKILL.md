@@ -15,13 +15,13 @@ If local/instructions.md exists beside this file, read it before acting; it hold
 
 ## Start and resume
 
-1. If a personal lifecycle adapter is installed (`lifecycles-<user>`), load it. Apply its envelope; otherwise use the default below. Host and repository safety requirements still apply. A repository that mandates a non-PR delivery workflow keeps that workflow; do not fabricate PR evidence.
+1. If a personal runbook adapter is installed (`runbooks-<user>`), load it. Apply its envelope; otherwise use the default below. Host and repository safety requirements still apply. A repository that mandates a non-PR delivery workflow keeps that workflow; do not fabricate PR evidence.
 2. Invoke explicitly with Claude `/build-feature`, Codex `$build-feature` or OMP `/skill:build-feature`. A host's build-request trigger may load this skill automatically; installation alone does not install that trigger.
-3. From the target worktree, run `bun <skill>/Tools/lifecycle.ts start --title "Build request"`. Keep its run ID and absolute state path in the session handoff. Intake is recorded by start.
+3. From the target worktree, run `bun <skill>/Tools/runbook.ts start --title "Build request"`. Keep its run ID and absolute state path in the session handoff. Intake is recorded by start.
 4. On resume, run `status --run ID` and `check --run ID`. Inspect the state file's evidence and its original sources. Never infer approvals from a summary or state claim.
 5. Before each transition, finish its procedure and obtain its evidence. Run `advance STAGE --run ID --evidence JSON_OR_KEY=TEXT`, then `check --run ID`. A nonzero check lists the next unfinished gate; it is expected until the run is complete. Do not skip, re-advance or hand-edit stages to manufacture completion.
 
-Use the full `bun <skill>/Tools/lifecycle.ts` prefix for every command above. Run `--help` for options. The checker is offline: it validates evidence shape and order, not approval authenticity, successful commands or live PR/deploy status. Read those producers before recording their evidence. If later changes invalidate a completed gate, rerun its procedure and retain fresh results in the authoritative review record; do not reuse stale evidence. A materially changed aligned spec needs a new run and approval.
+Use the full `bun <skill>/Tools/runbook.ts` prefix for every command above. Run `--help` for options. The checker is offline: it validates evidence shape and order, not approval authenticity, successful commands or live PR/deploy status. Read those producers before recording their evidence. If later changes invalidate a completed gate, rerun its procedure and retain fresh results in the authoritative review record; do not reuse stale evidence. A materially changed aligned spec needs a new run and approval.
 
 ## Stages
 
@@ -47,7 +47,7 @@ All evidence values are nonempty text references or observations except:
 - `ready_to_merge` is `{"head":"same full head as this stage","source":"repo gate command and observed ready_to_merge result"}`.
 - `deploy_triggered` is a JSON boolean from the repository's actual merge effects, never a default. False ends the run at merged; true requires deployed.
 
-Use repeated `--evidence` JSON objects or `key=text` arguments. Unknown or duplicate keys fail. Store concise producer references and results, not secrets, private payloads or fabricated approvals. The [lifecycle definition](lifecycle.json) owns stages and value shapes. New state binds the lifecycle name; legacy build state without a lifecycle name remains readable. State lives at `$(git rev-parse --git-dir)/lifecycle/<run-id>.json`, never in tracked project files. Multiple runs require explicit `--run ID` selection; `--state PATH` overrides Git discovery for isolated checks. Locks reject concurrent writers; inspect an abandoned lock before removing it.
+Use repeated `--evidence` JSON objects or `key=text` arguments. Unknown or duplicate keys fail. Store concise producer references and results, not secrets, private payloads or fabricated approvals. The [runbook definition](runbook.json) owns stages and value shapes. New state binds the runbook name; legacy build state without a runbook name remains readable. State lives at `$(git rev-parse --git-dir)/runbook/<run-id>.json`, never in tracked project files. Multiple runs require explicit `--run ID` selection; `--state PATH` overrides Git discovery for isolated checks. Locks reject concurrent writers; inspect an abandoned lock before removing it.
 
 ## Default authority envelope
 
@@ -64,4 +64,4 @@ Resolve product, scope or review disagreement with the user rather than silently
 
 **Merged never implies deployed.** Report the last proven stage, its producer evidence and any blocked gate. Never replace a repository's merge detector or infer deployment health from a merge.
 
-Read [address-pr-feedback](../address-pr-feedback/SKILL.md) for review handling and [ship-change](../ship-change/SKILL.md) for verification, readiness, merge and deployment. Stage files point to these owners and add only this lifecycle's evidence transitions.
+Read [address-pr-feedback](../address-pr-feedback/SKILL.md) for review handling and [ship-change](../ship-change/SKILL.md) for verification, readiness, merge and deployment. Stage files point to these owners and add only this runbook's evidence transitions.

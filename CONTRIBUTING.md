@@ -38,6 +38,8 @@ Stage intended bot Markdown so `bun scripts/check.ts` checks its links as well a
 
 Run from the repository root:
 
+For runbook checker changes, edit `shared/runbook.ts`, then regenerate the skill copies with `bun scripts/sync-runbook.ts` before running checks.
+
 ```sh
 bun scripts/check.ts
 bun scripts/check-rules.ts
