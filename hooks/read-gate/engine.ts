@@ -86,6 +86,13 @@ function inside(root: string, path: string): boolean {
   const rel = relative(root, path);
   return rel !== ".." && !rel.startsWith("../") && !isAbsolute(rel);
 }
+// A dangling link is not a directory to walk: one broken link under a root (a renamed file
+// before its installer reruns) must not fail every tool call closed. A dangling gate declaration
+// still reaches load(), which fails only that gate closed.
+function linkedDirectory(path: string): boolean {
+  try { return statSync(path).isDirectory(); }
+  catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return false; throw error; }
+}
 function declarations(root: string): string[] {
   const found: string[] = [];
   const seen = new Set<string>();
@@ -96,7 +103,7 @@ function declarations(root: string): string[] {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       if (["node_modules", ".git"].includes(entry.name)) continue;
       const path = join(dir, entry.name);
-      if (entry.isDirectory() || entry.isSymbolicLink() && statSync(path).isDirectory()) walk(path);
+      if (entry.isDirectory() || entry.isSymbolicLink() && linkedDirectory(path)) walk(path);
       else if (entry.name === "gates.json" || dirname(path).endsWith("/gates") && entry.name.endsWith(".json")) found.push(path);
     }
   };

@@ -268,6 +268,20 @@ test("malformed requirements and escaped paths deny only their declared action",
   expect(result).toEqual([false, true, false, true, false, true, false, true, false, true]);
 });
 
+test("a dangling link under a root fails only a gate it declares, never every action", () => {
+  const f = fixture();
+  // Reported: a renamed skill file left installed links dangling until the installer reran.
+  symlinkSync(join(f.dir, "renamed-away.json"), join(f.dir, "lifecycle.json"));
+  mkdirSync(join(f.dir, "gates"));
+  symlinkSync(join(f.dir, "deleted-gate.json"), join(f.dir, "gates", "ask.json"));
+  expect({
+    unrelated: f.gate.check(f.scope, { ...f.action, input: { command: "echo safe" } }),
+    gated: f.gate.check(f.scope, f.action).missing,
+  }).toMatchObject({ unrelated: { allowed: false, reason: expect.stringContaining("Invalid gate declaration") }, gated: [realpathSync(f.policy)] });
+  rmSync(join(f.dir, "gates"), { recursive: true });
+  expect(f.gate.check(f.scope, { ...f.action, input: { command: "echo safe" } }).allowed).toBe(true);
+});
+
 test("implicit private gate survives composed SKILL.md symlinks and canonical read metadata", () => {
   const f = fixture();
   const publicSkill = join(f.dir, "public");
