@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-type Row = { session: string; agent: string; scope: string; action: string; attempt: string; allowed: boolean; gates: string[]; requirements: string[]; missing: string[]; carried?: Record<string, string> };
+type Row = { session: string; agent: string; scope: string; action: string; attempt: string; allowed: boolean; gates: string[]; requirements: string[]; missing: string[] };
 /** Counts decisions, not executions. Session-scoped Codex evidence stays separate. */
 export function summarize(rows: Row[]) {
   const coverage: Record<string, { decisions: number; allowed: number; receiptCompliant: number; firstAttempts: number; firstReady: number; blocks: Record<string, number> }> = {};
@@ -8,7 +8,7 @@ export function summarize(rows: Row[]) {
   for (const row of rows) {
     const group = coverage[row.scope] ??= { decisions: 0, allowed: 0, receiptCompliant: 0, firstAttempts: 0, firstReady: 0, blocks: {} };
     group.decisions++;
-    if (row.allowed) { group.allowed++; if (!row.missing.length && !row.carried) group.receiptCompliant++; }
+    if (row.allowed) { group.allowed++; if (!row.missing.length) group.receiptCompliant++; }
     for (const gate of row.gates) {
       const attempt = JSON.stringify([row.session, row.agent, gate, row.attempt]);
       if (!seen.has(attempt)) { group.firstAttempts++; if (row.allowed) group.firstReady++; seen.add(attempt); }
