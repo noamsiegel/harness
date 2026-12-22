@@ -13,6 +13,8 @@ Finish one approved idea without losing its gates between sessions. Use the user
 
 If local/instructions.md exists beside this file, read it before acting; it holds this installation's private rules.
 
+Phase 1 delegates to the separately installed upstream `grilling` skill and uses `domain-modeling` for authorized glossary or ADR updates. These optional external skills are not bundled; [Grill](Workflows/grill.md) supplies the fallback and this workflow's approval gates.
+
 ## Start and resume
 
 1. If a personal runbook adapter is installed (`runbooks-<user>`), load it. Apply its envelope; otherwise use the default below. Host and repository safety requirements still apply. A repository that mandates a non-PR delivery workflow keeps that workflow; do not fabricate PR evidence.
