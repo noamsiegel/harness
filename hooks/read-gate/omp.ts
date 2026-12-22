@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { ReadGate, type Scope } from "./engine";
@@ -30,6 +30,8 @@ export default async function readGate(pi: API, options: Options = {}): Promise<
   const stateDir = options.stateDir ?? join(process.env.XDG_STATE_HOME ?? join(home, ".local/state"), "omp/read-gate");
   const engines = new Map<string, ReadGate>();
   const poisoned = new Map<string, string>();
+  // Paths whose last read arrived cut, ranged or changed. OMP elides long lines unless the read uses `:raw`.
+  const unread = new Map<string, Set<string>>();
   function current(ctx: Context): { engine: ReadGate; scope: Scope; id: string } {
     const scope = { session: ctx.sessionManager.getSessionId(), agent: ctx.agent.id };
     const id = JSON.stringify(scope);
@@ -57,19 +59,28 @@ export default async function readGate(pi: API, options: Options = {}): Promise<
       const { engine, scope, id } = current(ctx);
       if (poisoned.has(id)) return { block: true, reason: poisoned.get(id) };
       const result = engine.check(scope, { tool: event.toolName, input: event.input, cwd: ctx.cwd });
-      if (!result.allowed) return { block: true, reason: result.reason };
+      if (!result.allowed) {
+        const cut = result.missing.filter(path => unread.get(id)?.has(path));
+        return { block: true, reason: cut.length ? `${result.reason}\nYour last read of ${cut.join(", ")} did not arrive whole; normal reads elide long lines. Read ${cut.map(path => `${path}:raw`).join(", ")} instead.` : result.reason };
+      }
     } catch (error) { return { block: true, reason: `Read gate failed closed: ${String(error)}` }; }
   });
   pi.on("tool_result", (event: Event, ctx) => {
     if (event.toolName !== "read" || event.isError) return;
     try {
-      const { engine, scope } = current(ctx);
+      const { engine, scope, id } = current(ctx);
       const details = event.details ?? {};
       const path = details.resolvedPath ?? (details.meta?.source?.type === "path" ? details.meta.source.value : undefined);
       if (typeof path !== "string") return;
       const partial = details.truncation?.truncated || details.truncated || details.isDirectory || details.kind === "url";
       const pluginRoot = typeof event.input.path === "string" && event.input.path.startsWith("skill://") ? ctx.skills?.find(s => s.filePath === path)?.pluginRoot : undefined;
-      if (engine.observe(scope, { path, text: (event.content ?? []).filter(p => p.type === "text").map(p => p.text ?? "").join("\n"), successful: true, complete: !partial, kind: "read", pluginRoot })) persist(engine, scope);
+      const recorded = engine.observe(scope, { path, text: (event.content ?? []).filter(p => p.type === "text").map(p => p.text ?? "").join("\n"), successful: true, complete: !partial, kind: "read", pluginRoot });
+      if (recorded) persist(engine, scope);
+      let real = path;
+      try { real = realpathSync(path); } catch {}
+      const paths = unread.get(id) ?? new Set<string>();
+      if (recorded) paths.delete(real); else paths.add(real);
+      unread.set(id, paths);
     } catch (error) {
       const { id } = current(ctx);
       poisoned.set(id, `Read gate failed closed while recording delivery: ${String(error)}`);

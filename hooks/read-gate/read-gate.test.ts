@@ -242,6 +242,21 @@ test("failed delivery path resolution logs rejection without poisoning reads or 
   expect([result, rows.find(row => row.action === "read")?.reason]).toEqual([[false, false, true, false, false, false], "Read gate ignored delivery: source file could not be resolved or read"]);
 });
 
+test("OMP names the raw read when the last read of a required file arrived cut", async () => {
+  const f = fixture();
+  const handlers = new Map<string, unknown>();
+  await omp({ on: (name: string, handler: unknown) => { handlers.set(name, handler); } }, { roots: [f.dir], stateDir: join(f.dir, "omp-state"), home: f.dir, placeholderKeyPath: f.placeholderKeyPath });
+  const ctx = { cwd: f.dir, agent: { id: "parent" }, sessionManager: { getSessionId: () => "session" }, skills: [] };
+  const invoke = (name: string, event: unknown) => { const handler = handlers.get(name); if (typeof handler !== "function") throw new Error("missing handler"); return handler(event, ctx); };
+  const deploy = () => invoke("tool_call", { toolName: "bash", input: f.action.input }) as { block: boolean; reason: string } | undefined;
+  const raw = `${realpathSync(f.policy)}:raw`;
+  const before = deploy()?.reason ?? "";
+  invoke("tool_result", { toolName: "read", input: { path: f.policy }, details: { resolvedPath: f.policy }, content: [{ type: "text", text: f.source.replace("Preserve approval.", "Preserve…") }] });
+  const cut = deploy()?.reason ?? "";
+  invoke("tool_result", { toolName: "read", input: { path: `${f.policy}:raw` }, details: { resolvedPath: f.policy }, content: [{ type: "text", text: f.source }] });
+  expect([before.includes(raw), cut.includes(`Read ${raw} instead.`), deploy()]).toEqual([false, true, undefined]);
+});
+
 test("redacted paths resolve active private instructions without a gate declaration", () => {
   const f = fixture();
   const skill = join(f.dir, "home/alice.example/sample");
