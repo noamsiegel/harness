@@ -27,13 +27,22 @@ npx skills add noamsiegel/harness --skill write-plainly
 
 Then ask your agent: "Use write-plainly to shorten this README." Replace `write-plainly` with any skill below, or use [your harness's installer](#install-per-harness).
 
+## Runbooks
+
+Runbooks are skills that take one piece of work from start to merged and verified, recording each stage in a local checker (Bun and Git). State records progress, not permission; repository review and deployment gates still apply.
+
+| Runbook | Use it for |
+| --- | --- |
+| [build-feature](skills/build-feature/SKILL.md) | A new build: from request through an approved spec to a merged PR. |
+| [fix-bug](skills/fix-bug/SKILL.md) | A bug or incident: from reproduction to a root fix verified in production. |
+| [address-pr-feedback](skills/address-pr-feedback/SKILL.md) | Review feedback on your PR: from comments to merge. |
+
 ## Skills
 
 Each linked `SKILL.md` owns its instructions, requirements and credits.
 
 | Skill | Purpose |
 | --- | --- |
-| [fix-bug](skills/fix-bug/SKILL.md) | Diagnose failures and deliver root fixes with prevention and measured verification. |
 | [create-bot](skills/create-bot/SKILL.md) | Define portable recurring and project bots. |
 | [create-artifact](skills/create-artifact/SKILL.md) | Build review forms and sandboxed HTML/JS pages. |
 | [create-cli](skills/create-cli/SKILL.md) | Build TypeScript CLIs with Bun and script-friendly output. |
@@ -41,11 +50,9 @@ Each linked `SKILL.md` owns its instructions, requirements and credits.
 | [create-skill](skills/create-skill/SKILL.md) | Create and validate self-contained Agent Skills. |
 | [create-video](skills/create-video/SKILL.md) | Create narrated explainers with HyperFrames and Phonon. |
 | [delegate-task](skills/delegate-task/SKILL.md) | Write bounded task briefs with acceptance checks. |
-| [build-feature](skills/build-feature/SKILL.md) | Take a build request through an approved spec to a merged PR. |
 | [improve-codebase-architecture](skills/improve-codebase-architecture/SKILL.md) | Review module boundaries, locality and testability. |
 | [improve-codebase-documentation](skills/improve-codebase-documentation/SKILL.md) | Audit and rewrite documentation against live source. |
 | [write-plainly](skills/write-plainly/SKILL.md) | Cut filler without changing meaning. |
-| [address-pr-feedback](skills/address-pr-feedback/SKILL.md) | Resolve review feedback on your PR and take it to merge. |
 | [publish](skills/publish/SKILL.md) | Publish to Google Drive or Cloudflare with approval gates. |
 | [reduce-context](skills/reduce-context/SKILL.md) | Reduce the code and prompt context agents read. |
 | [close-session](skills/close-session/SKILL.md) | Check unfinished work before ending a coding session. |
@@ -63,10 +70,6 @@ Tool setup: [artifacts](skills/create-artifact/Tools/README.md), [presentations]
 Portable `BOT.md` definitions cover mission, triggers, skills, escalation, feedback and memory. Recurring bots run ongoing missions; project bots end after acceptance. Pilots: [harness](bots/harness/BOT.md), [host-perf](bots/host-perf/BOT.md), [oncall](bots/oncall/BOT.md).
 
 No runner service is included. Follow [create-bot's wiring contract](skills/create-bot/references/bot-format.md#harness-wiring); activation requires approval, and unsupported triggers stay disabled.
-
-## Runbooks
-
-Runbook skills take one piece of work from start to merged and verified, recording each stage in a local checker (Bun and Git): [build-feature](skills/build-feature/SKILL.md) for new builds, [fix-bug](skills/fix-bug/SKILL.md) for incidents, [address-pr-feedback](skills/address-pr-feedback/SKILL.md) for review feedback. State records progress, not permission; repository review and deployment gates still apply.
 
 ## Install per harness
 
