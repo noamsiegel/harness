@@ -1,17 +1,19 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { ReadGate, type Scope } from "./engine";
+import { ReadGate, version, type Scope } from "./engine";
 
 /** Structural host types keep this engine usable without an SDK dependency. */
 type Context = { cwd: string; agent: { id: string }; sessionManager: { getSessionId(): string }; skills?: Array<{ filePath: string; pluginRoot?: string }> };
 type Part = { type: string; text?: string };
-type Event = { toolName: string; input: Record<string, unknown>; details?: { resolvedPath?: string; meta?: { source?: { type?: string; value?: string } }; truncation?: { truncated?: boolean }; truncated?: boolean; isDirectory?: boolean; kind?: string }; isError?: boolean; content?: Part[] };
+/** The host stamps both ids. `parentToolCallId` names the call this one was made from, such as a bash command or eval cell. */
+type Event = { toolName: string; toolCallId?: string; parentToolCallId?: string; input: Record<string, unknown>; details?: { resolvedPath?: string; meta?: { source?: { type?: string; value?: string } }; truncation?: { truncated?: boolean }; truncated?: boolean; isDirectory?: boolean; kind?: string }; isError?: boolean; content?: Part[] };
 type Message = { role: string; customType?: string; details?: { path?: string }; content: string | Part[] };
 type API = {
   on(name: "tool_call" | "tool_result", handler: (event: Event, ctx: Context) => unknown): void;
   on(name: "message_end", handler: (event: { message: Message }, ctx: Context) => unknown): void;
   on(name: "session_compact" | "session_clear" | "session_branch" | "session_tree", handler: (event: unknown, ctx: Context) => unknown): void;
+  sendMessage?(message: { customType: string; content: string; display: boolean }, options: { deliverAs: "aside" }): void;
 };
 export type Options = { roots?: string[]; stateDir?: string; home?: string; placeholderKeyPath?: string };
 export default async function readGate(pi: API, options: Options = {}): Promise<void> {
@@ -32,6 +34,32 @@ export default async function readGate(pi: API, options: Options = {}): Promise<
   const poisoned = new Map<string, string>();
   // Paths whose last read arrived cut, ranged or changed. OMP elides long lines unless the read uses `:raw`.
   const unread = new Map<string, Set<string>>();
+  // Permitted calls that others may be nested in. One that has returned but still makes calls is a background job.
+  // ponytail: bash and eval entries stay until restart because the host reports no job exit; evict on one if it ever does.
+  const launches = new Map<string, { parent?: string; label: string; returned: boolean }>();
+  const announced = new Set<string>();
+  /** The background job a call belongs to; undefined while every enclosing call is still waiting and will show the block itself. */
+  function backgroundJob(event: Event) {
+    // The host's own mark on a tool command whose shell call has already returned.
+    if (event.toolCallId?.includes(":job:")) return event.parentToolCallId;
+    for (let id = event.parentToolCallId; id !== undefined; id = launches.get(id)?.parent) if (launches.get(id)?.returned !== false) return id;
+  }
+  /** Blocks the call. A background job cannot read for the agent and nobody may be watching its output, so also wake the session, once per job and file version. */
+  function refuse(event: Event, reason: string, missing: string[] = []) {
+    const job = backgroundJob(event);
+    if (job !== undefined && pi.sendMessage) {
+      const keys = missing.length ? missing.map(path => JSON.stringify([job, path, version(path)])) : [JSON.stringify([job, reason])];
+      if (keys.some(key => !announced.has(key))) {
+        const content = `The read gate blocked a background job, which may have stopped.\nJob: ${launches.get(job)?.label ?? job}\nBlocked call: ${event.toolName}\nIts required reading changed since you read it, or is no longer in your context.\n\n${reason}\n\nRead it now, then check the job and relaunch it if it stopped and is still wanted.`;
+        try {
+          // "aside" starts a turn in an idle session and joins a busy one at its next step.
+          pi.sendMessage({ customType: "read-gate", content, display: true }, { deliverAs: "aside" });
+          for (const key of keys) announced.add(key);
+        } catch { /* The block stands; the job's next blocked call retries the message. */ }
+      }
+    }
+    return { block: true, reason };
+  }
   function current(ctx: Context): { engine: ReadGate; scope: Scope; id: string } {
     const scope = { session: ctx.sessionManager.getSessionId(), agent: ctx.agent.id };
     const id = JSON.stringify(scope);
@@ -57,15 +85,23 @@ export default async function readGate(pi: API, options: Options = {}): Promise<
   pi.on("tool_call", (event: Event, ctx) => {
     try {
       const { engine, scope, id } = current(ctx);
-      if (poisoned.has(id)) return { block: true, reason: poisoned.get(id) };
+      const failure = poisoned.get(id);
+      if (failure !== undefined) return refuse(event, failure);
       const result = engine.check(scope, { tool: event.toolName, input: event.input, cwd: ctx.cwd });
       if (!result.allowed) {
         const cut = result.missing.filter(path => unread.get(id)?.has(path));
-        return { block: true, reason: cut.length ? `${result.reason}\nYour last read of ${cut.join(", ")} did not arrive whole; normal reads elide long lines. Read ${cut.map(path => `${path}:raw`).join(", ")} instead.` : result.reason };
+        return refuse(event, cut.length ? `${result.reason}\nYour last read of ${cut.join(", ")} did not arrive whole; normal reads elide long lines. Read ${cut.map(path => `${path}:raw`).join(", ")} instead.` : result.reason!, result.missing);
       }
-    } catch (error) { return { block: true, reason: `Read gate failed closed: ${String(error)}` }; }
+      if (event.toolCallId !== undefined) launches.set(event.toolCallId, { parent: event.parentToolCallId, label: `${event.toolName} ${String(event.input.command ?? event.input.code ?? "").replace(/\s+/g, " ").slice(0, 160)}`.trim(), returned: false });
+    } catch (error) { return refuse(event, `Read gate failed closed: ${String(error)}`); }
   });
   pi.on("tool_result", (event: Event, ctx) => {
+    const launch = event.toolCallId === undefined ? undefined : launches.get(event.toolCallId);
+    if (launch) {
+      launch.returned = true;
+      // Only shells and eval cells leave work running after they return.
+      if (event.toolName !== "bash" && event.toolName !== "eval") launches.delete(event.toolCallId!);
+    }
     if (event.toolName !== "read" || event.isError) return;
     try {
       const { engine, scope, id } = current(ctx);

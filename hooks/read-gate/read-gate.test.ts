@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ReadGate, completeBody, type Scope } from "./engine";
@@ -242,6 +242,76 @@ test("failed delivery path resolution logs rejection without poisoning reads or 
   expect([result, rows.find(row => row.action === "read")?.reason]).toEqual([[false, false, true, false, false, false], "Read gate ignored delivery: source file could not be resolved or read"]);
 });
 
+async function ompHost(send?: () => void) {
+  const f = fixture();
+  writeFileSync(join(f.dir, "gates.json"), JSON.stringify({ requires: ["policy.md"], before: [{ tool: "bash", command: "deploy" }, { tool: "query" }] }));
+  const handlers = new Map<string, unknown>();
+  const wakes: { content: string; options: unknown }[] = [];
+  await omp({
+    on: (name: string, handler: unknown) => { handlers.set(name, handler); },
+    sendMessage: ({ content }: { content: string }, options: unknown) => { send?.(); wakes.push({ content, options }); },
+  }, { roots: [f.dir], stateDir: join(f.dir, "omp-state"), home: f.dir, placeholderKeyPath: f.placeholderKeyPath });
+  const ctx = { cwd: f.dir, agent: { id: "parent" }, sessionManager: { getSessionId: () => "session" }, skills: [] };
+  const invoke = (name: string, event: unknown) => { const handler = handlers.get(name); if (typeof handler !== "function") throw new Error("missing handler"); return handler(event, ctx); };
+  const call = (toolName: string, toolCallId: string, parentToolCallId?: string, input: Record<string, unknown> = {}) => invoke("tool_call", { toolName, input, toolCallId, ...(parentToolCallId && { parentToolCallId }) })?.block === true;
+  return {
+    wakes, invoke, call, policy: realpathSync(f.policy),
+    returned: (toolName: string, toolCallId: string) => { invoke("tool_result", { toolName, toolCallId, input: {}, content: [] }); },
+    change: (text: string) => { writeFileSync(f.policy, f.source + text); },
+    read: () => { invoke("tool_result", { toolName: "read", input: { path: f.policy }, details: { resolvedPath: f.policy }, content: [{ type: "text", text: readFileSync(f.policy, "utf8") }] }); },
+  };
+}
+
+test("OMP keeps blocking a background job after a rule changes and wakes the session once per job and version", async () => {
+  const host = await ompHost();
+  host.read();
+  for (const id of ["one", "two"]) { host.call("bash", id, undefined, { command: `watch ${id}` }); host.returned("bash", id); }
+  const current = [host.call("query", "one:job:cmd:0", "one"), host.wakes.length];
+  host.change("Changed.\n");
+  const first = [host.call("query", "one:job:cmd:1", "one"), host.call("query", "one:job:cmd:2", "one"), host.wakes.length];
+  const other = [host.call("query", "two:job:cmd:0", "two"), host.wakes.length];
+  host.change("Changed again.\n");
+  const next = [host.call("query", "one:job:cmd:3", "one"), host.call("query", "one:job:cmd:4", "one"), host.wakes.length];
+  host.read();
+  const reread = [host.call("query", "one:job:cmd:5", "one"), host.wakes.length];
+  expect({ current, first, other, next, reread }).toEqual({ current: [false, 0], first: [true, true, 1], other: [true, 2], next: [true, true, 3], reread: [false, 3] });
+  expect(host.wakes.map(wake => wake.options)).toEqual(Array(3).fill({ deliverAs: "aside" }));
+  for (const text of ["Job: bash watch one\n", "Blocked call: query\n", `- ${host.policy}\n`, "relaunch"]) expect(host.wakes[0]!.content).toContain(text);
+});
+
+test("OMP wakes only for calls whose enclosing call has returned", async () => {
+  const host = await ompHost();
+  host.call("eval", "cell", undefined, { code: "loop()" });
+  host.call("bash", "shell", "cell", { command: "watch" });
+  const foreground = [host.call("bash", "direct", undefined, { command: "deploy" }), host.call("query", "cell-query", "cell"), host.call("query", "shell:cmd:0", "shell"), host.wakes.length];
+  host.returned("eval", "cell");
+  // The shell still waits, but the cell it reports to is a background job.
+  const nested = [host.call("query", "shell:cmd:1", "shell"), host.wakes.length, host.wakes[0]?.content.includes("Job: eval loop()\n")];
+  host.call("bash", "late");
+  const detached = [host.call("query", "late:job:cmd:0", "late"), host.wakes.length];
+  expect({ foreground, nested, detached }).toEqual({ foreground: [true, true, true, 0], nested: [true, 1, true], detached: [true, 2] });
+});
+
+test("OMP keeps the block when the wake fails and retries it on the next blocked call", async () => {
+  let fail = true;
+  const host = await ompHost(() => { if (fail) throw new Error("no session"); });
+  host.call("bash", "job");
+  host.returned("bash", "job");
+  const failed = [host.call("query", "job:job:cmd:0", "job"), host.wakes.length];
+  fail = false;
+  expect([failed, host.call("query", "job:job:cmd:1", "job"), host.wakes.length]).toEqual([[true, 0], true, 1]);
+});
+
+test("OMP wakes the session when a broken gate declaration stops a background job", async () => {
+  const host = await ompHost();
+  host.read();
+  host.call("bash", "job");
+  host.returned("bash", "job");
+  writeFileSync(join(host.policy, "../gates.json"), '{"requires": broken, "before": [{"tool":"query"}]}');
+  const blocked = [host.call("query", "job:job:cmd:0", "job"), host.call("query", "job:job:cmd:1", "job")];
+  expect([blocked, host.wakes.map(wake => wake.content.includes("gates.json: invalid JSON"))]).toEqual([[true, true], [true]]);
+});
+
 test("OMP names the raw read when the last read of a required file arrived cut", async () => {
   const f = fixture();
   const handlers = new Map<string, unknown>();
@@ -269,6 +339,15 @@ test("redacted paths resolve active private instructions without a gate declarat
   const before = f.gate.check(f.scope, action).allowed;
   const received = f.gate.observe(f.scope, { ...f.delivery, path: join(f.dir, "home", hostPlaceholder("alice.example"), "sample/local/instructions.md") });
   expect([before, received, f.gate.check(f.scope, action).allowed]).toEqual([false, true, true]);
+});
+
+test("a requirement that can no longer be read stays unread", () => {
+  const f = fixture();
+  f.gate.observe(f.scope, f.delivery);
+  const before = f.gate.check(f.scope, f.action).allowed;
+  chmodSync(f.policy, 0o000);
+  const { allowed, missing } = f.gate.check(f.scope, f.action);
+  expect([before, allowed, missing]).toEqual([true, false, [realpathSync(f.policy)]]);
 });
 
 test("malformed requirements and escaped paths deny only their declared action", () => {

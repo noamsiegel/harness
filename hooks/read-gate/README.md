@@ -13,6 +13,8 @@ An existing literal path always identifies its own file, but a replayed authenti
 
 Native slash skill loads qualify through the host's `skill-prompt` custom message with its trusted `details.path` and delivered content. A user-written message cannot supply that provenance.
 
+A blocked call made by a background `bash` or `eval` job stays blocked, and the extension also sends the session one `read-gate` message per job and file version, which starts a turn if the session is idle. It names the job, the blocked tool and the files to read, so the agent can re-read them and relaunch the job; a call whose enclosing `bash` or `eval` is still waiting gets only the block.
+
 The extension discovers the plugin's skill/rule roots, installed user and project roots, and host-resolved skill directories. An installation with additional roots can call the exported extension factory with `roots`, `home`, `stateDir` and an explicit `placeholderKeyPath` option. Otherwise the extension uses the host's own key-path resolver; it never creates or replaces a placeholder key. A private harness can import the installed public extension rather than maintaining a fork.
 Wrapper extensions must resolve the key path through their own host entrypoint and pass `placeholderKeyPath`, because OMP does not resolve host-only module imports inside nested filesystem modules.
 

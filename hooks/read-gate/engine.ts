@@ -9,6 +9,8 @@ type Gate = { id: string; requires: string[]; before: Trigger[]; error?: string 
 export type Snapshot = { receipts: Record<string, string>; active: string[] };
 export type Decision = { allowed: boolean; reason?: string; gates: string[]; requirements: string[]; missing: string[] };
 const hash = (text: string) => createHash("sha256").update(text).digest("hex");
+/** Digest of the file as it is on disk now; undefined when it cannot be read. */
+export function version(path: string) { try { return hash(readFileSync(path, "utf8")); } catch { return undefined; } }
 const key = (scope: Scope) => JSON.stringify([scope.session, scope.agent]);
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
 type PlaceholderKeyPath = string | (() => string);
@@ -228,7 +230,8 @@ export class ReadGate {
       }
       const requirements = [...new Set(gates.flatMap(g => g.requires))];
       const missing = requirements.filter(path => {
-        try { return state.receipts[path] !== hash(readFileSync(path, "utf8")); } catch { return true; }
+        const digest = version(path);
+        return digest === undefined || state.receipts[path] !== digest;
       });
       const errors = gates.filter(g => g.error).map(g => `${g.id}: ${g.error}`);
       const allowed = missing.length === 0 && errors.length === 0;
