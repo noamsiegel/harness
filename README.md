@@ -4,6 +4,19 @@ Reusable skills, rules, bots, runbooks and read gates for agent harnesses.
 
 For Claude Code, Codex, Gemini CLI, OMP and other Agent Skills-compatible harnesses. Install only the skills you need.
 
+## Principles
+
+My job used to be writing good code. Now it is improving the harness that writes it: the rules, tools and checks around the agent.
+
+1. **Aim before building.** An agent can build anything, but I want one small point in a huge circle of possibilities. Start one degree off and the result lands far away. So the agent grills me first, until we agree on the vision. [build-feature](skills/build-feature/SKILL.md) starts there.
+2. **Feedback loops are the lifeblood.** A user leaving the happy path, a client's comment, an agent struggling inside the harness: each is a signal. Without loops, I find out what is wrong when something catastrophic happens. [Clean room and feedback](rules/engineering.md#clean-room-and-feedback).
+3. **Pass the baton.** The first agent is a trailblazer. It reports the friction it hit, and the harness is fixed so the next agent's path is already carved out. Passing the baton never means handing off work the agent can finish itself. [Delegation](rules/engineering.md#delegation).
+4. **Work in a clean room.** Change one ingredient at a time in an isolated, disposable setup. When it fails, throw it away, write down why, and start clean. [Clean room and feedback](rules/engineering.md#clean-room-and-feedback).
+5. **Fix the root.** Follow the symptom to the broken invariant, fix the whole class, and ship the test or alert that keeps it fixed. [fix-bug](skills/fix-bug/SKILL.md), [Root first](rules/engineering.md#root-first).
+6. **Facts come from what produced them.** "Done" names the command that proved it, or says unverified. [Evidence and verification](rules/engineering.md#evidence-and-verification).
+7. **Choose the best long-term simple solution.** Most of the circle is hard to maintain. Simplicity is what lets one developer keep creating instead of maintaining and rebuilding. [Output and reuse](rules/engineering.md#output-and-reuse).
+8. **Delete as models improve.** A guard written for one model's failure is a guess about the next model. Remove it when the model changes, and restore it only if the failure returns. Safety controls stay. [Model changes](rules/engineering.md#model-changes).
+
 ## Quick start
 
 With Node.js and npx installed:
