@@ -242,6 +242,80 @@ test("failed delivery path resolution logs rejection without poisoning reads or 
   expect([result, rows.find(row => row.action === "read")?.reason]).toEqual([[false, false, true, false, false, false], "Read gate ignored delivery: source file could not be resolved or read"]);
 });
 
+async function ompHost(f: { dir: string; placeholderKeyPath: string }, idle = () => true) {
+  writeFileSync(join(f.dir, "gates.json"), JSON.stringify({ requires: ["policy.md"], before: [{ tool: "bash", command: "deploy" }, { tool: "*executor*", command: "dbhub_query" }] }));
+  const handlers = new Map<string, unknown>();
+  const notices: { text: string; options: unknown }[] = [];
+  await omp({
+    on: (name: string, handler: unknown) => { handlers.set(name, handler); },
+    sendMessage: (message: { content: string }, options: unknown) => { notices.push({ text: message.content, options }); },
+  }, { roots: [f.dir], stateDir: join(f.dir, "omp-state"), home: f.dir, placeholderKeyPath: f.placeholderKeyPath });
+  const ctx = { cwd: f.dir, agent: { id: "parent" }, sessionManager: { getSessionId: () => "session" }, skills: [], isIdle: idle };
+  const invoke = (name: string, event: unknown) => { const handler = handlers.get(name); if (typeof handler !== "function") throw new Error("missing handler"); return handler(event, ctx); };
+  const allowed = (toolName: string, input: Record<string, unknown>, toolCallId: string, parentToolCallId?: string) => invoke("tool_call", { toolName, input, toolCallId, ...(parentToolCallId && { parentToolCallId }) })?.block !== true;
+  return {
+    notices, invoke,
+    start: (id: string, command = "deploy release", parent?: string) => allowed("bash", { command }, id, parent),
+    query: (parent?: string) => allowed("mcp__executor_call", { path: "tools.dbhub.dbhub_query" }, "query", parent),
+    read: (path: string) => { invoke("tool_result", { toolName: "read", input: { path }, details: { resolvedPath: path }, content: [{ type: "text", text: readFileSync(path, "utf8") }] }); },
+  };
+}
+
+test("OMP keeps a running job authorized when a rule changes, tells the session once and blocks new calls until re-read", async () => {
+  const f = fixture();
+  let idle = true;
+  const host = await ompHost(f, () => idle);
+  const result: Record<string, unknown> = { unreadStart: host.start("early"), unreadJob: host.query("early") };
+  host.read(f.policy);
+  Object.assign(result, { start: host.start("job"), beforeChange: host.query("job"), quiet: host.notices.length });
+  host.invoke("session_compact", {});
+  Object.assign(result, { compactedUnchanged: [host.query("job"), host.query(), host.notices.length] });
+  writeFileSync(f.policy, f.source + "Changed.\n");
+  Object.assign(result, {
+    job: [host.query("job"), host.query("job")], notices: host.notices.length,
+    foreground: [host.start("late"), host.query()], blockedStart: host.query("late"), unknownParent: host.query("missing"),
+  });
+  host.invoke("session_compact", {});
+  Object.assign(result, { compactedJob: host.query("job"), compactedForeground: host.query(), sameVersion: host.notices.length });
+  idle = false;
+  writeFileSync(f.policy, f.source + "Changed again.\n");
+  Object.assign(result, { nextVersion: [host.query("job"), host.notices.length] });
+  host.read(f.policy);
+  Object.assign(result, { reread: [host.start("fresh"), host.query("fresh"), host.query("job"), host.notices.length] });
+  expect(result).toEqual({
+    unreadStart: false, unreadJob: false, start: true, beforeChange: true, quiet: 0, compactedUnchanged: [true, false, 0],
+    job: [true, true], notices: 1, foreground: [false, false], blockedStart: false, unknownParent: false,
+    compactedJob: true, compactedForeground: false, sameVersion: 1, nextVersion: [true, 2], reread: [true, true, true, 2],
+  });
+  expect(host.notices).toEqual([
+    { text: expect.stringContaining(`- ${realpathSync(f.policy)}\n`), options: { triggerTurn: false } },
+    { text: expect.stringContaining(`- ${realpathSync(f.policy)}\n`), options: { triggerTurn: false, deliverAs: "aside" } },
+  ]);
+});
+
+test("OMP job authorization covers only what was current at launch, reaches nested shells and outlives later skill loads", async () => {
+  const f = fixture();
+  const host = await ompHost(f);
+  const result: Record<string, unknown> = {};
+  host.start("unread", "bash watch.sh");
+  host.read(f.policy);
+  host.invoke("tool_call", { toolName: "eval", input: { code: "loop()" }, toolCallId: "cell" });
+  writeFileSync(f.policy, f.source + "Changed.\n");
+  host.start("stale", "bash watch.sh");
+  Object.assign(result, { unread: host.query("unread"), stale: host.query("stale"), nested: [host.start("shell", "deploy release", "cell"), host.query("shell")] });
+  mkdirSync(join(f.dir, "local"));
+  writeFileSync(join(f.dir, "SKILL.md"), "# Sample\n");
+  writeFileSync(join(f.dir, "local/instructions.md"), "private rule\n");
+  host.read(join(f.dir, "SKILL.md"));
+  Object.assign(result, { laterSkill: host.query("cell"), foregroundSkill: host.start("other", "echo safe") });
+  expect(result).toEqual({ unread: false, stale: false, nested: [true, true], laterSkill: true, foregroundSkill: false });
+});
+
+test("decisions carried by a job's launch do not count as current receipts", () => {
+  const row = { session: "s", agent: "a", scope: "agent", action: "bash", attempt: "1", allowed: true, gates: ["g"], requirements: ["p"], missing: [] };
+  expect(summarize([row, { ...row, carried: { p: "digest" } }]).agent.receiptCompliance).toBe(0.5);
+});
+
 test("OMP names the raw read when the last read of a required file arrived cut", async () => {
   const f = fixture();
   const handlers = new Map<string, unknown>();

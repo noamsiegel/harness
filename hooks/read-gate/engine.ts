@@ -7,7 +7,8 @@ export type Action = { tool: string; input: Record<string, unknown>; cwd: string
 type Trigger = { tool: string; path?: string; command?: string };
 type Gate = { id: string; requires: string[]; before: Trigger[]; error?: string };
 export type Snapshot = { receipts: Record<string, string>; active: string[] };
-export type Decision = { allowed: boolean; reason?: string; gates: string[]; requirements: string[]; missing: string[] };
+/** `carried`: requirements permitted only by the enclosing call's launch, with the digest now on disk. */
+export type Decision = { allowed: boolean; reason?: string; gates: string[]; requirements: string[]; missing: string[]; carried?: Record<string, string> };
 const hash = (text: string) => createHash("sha256").update(text).digest("hex");
 const key = (scope: Scope) => JSON.stringify([scope.session, scope.agent]);
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
@@ -145,6 +146,15 @@ export class ReadGate {
   }
   snapshot(scope: Scope): Snapshot { return structuredClone(this.state(scope)); }
   compact(scope: Scope) { this.state(scope).receipts = {}; }
+  /** What a command launched now was authorized under: requirements current at this moment, plus what its own enclosing call carries. */
+  launch(scope: Scope, parent?: Snapshot): Snapshot {
+    const state = this.state(scope);
+    const receipts = { ...parent?.receipts };
+    for (const [path, digest] of Object.entries(state.receipts)) {
+      try { if (hash(readFileSync(path, "utf8")) === digest) receipts[path] = digest; } catch {}
+    }
+    return { receipts, active: parent?.active ?? [...state.active] };
+  }
   private log(scope: Scope, action: Action, decision: Decision): void {
     mkdirSync(this.stateDir, { recursive: true, mode: 0o700 });
     appendFileSync(join(this.stateDir, "decisions.jsonl"), JSON.stringify({ time: new Date().toISOString(), session: scope.session, agent: scope.agent, scope: scope.coverage ?? "agent", proof: "body-match", action: action.tool, attempt: hash(JSON.stringify(action)), ...decision }) + "\n", { mode: 0o600 });
@@ -218,22 +228,30 @@ export class ReadGate {
       }
     });
   }
-  check(scope: Scope, action: Action): Decision {
+  /** `launch` is the enclosing call's launch state: its command text was authorized then, so later edits, compaction and skill loads do not revoke it. */
+  check(scope: Scope, action: Action, launch?: Snapshot): Decision {
     try {
       const state = this.state(scope);
       const gates = this.load().filter(g => g.before.length ? g.before.some(t => matches(t, action)) : sideEffect(action));
-      if (sideEffect(action)) for (const skill of state.active) {
+      if (sideEffect(action)) for (const skill of (launch ?? state).active) {
         const local = join(dirname(skill), "local/instructions.md");
         if (existsSync(local)) gates.push({ id: local, requires: [realpathSync(local)], before: [] });
       }
       const requirements = [...new Set(gates.flatMap(g => g.requires))];
+      const carried: Record<string, string> = {};
       const missing = requirements.filter(path => {
-        try { return state.receipts[path] !== hash(readFileSync(path, "utf8")); } catch { return true; }
+        try {
+          const digest = hash(readFileSync(path, "utf8"));
+          if (state.receipts[path] === digest) return false;
+          if (launch?.receipts[path] === undefined) return true;
+          carried[path] = digest;
+          return false;
+        } catch { return true; }
       });
       const errors = gates.filter(g => g.error).map(g => `${g.id}: ${g.error}`);
       const allowed = missing.length === 0 && errors.length === 0;
       const reason = allowed ? undefined : `Read gate blocked ${action.tool}. Read completely before retrying:\n${missing.map(p => `- ${p}`).join("\n")}${errors.length ? `\nInvalid gate declaration:\n${errors.join("\n")}` : ""}\nReading does not grant approval.`;
-      const decision = { allowed, reason, gates: gates.map(g => g.id), requirements, missing };
+      const decision: Decision = { allowed, reason, gates: gates.map(g => g.id), requirements, missing, ...(Object.keys(carried).length ? { carried } : {}) };
       if (gates.length) this.log(scope, action, decision);
       return decision;
     } catch (error) {
