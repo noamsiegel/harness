@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { ReadGate, version, type Scope } from "./engine";
+import { ReadGate, version, type Action, type Scope } from "./engine";
 
 /** Structural host types keep this engine usable without an SDK dependency. */
 type Context = { cwd: string; agent: { id: string }; sessionManager: { getSessionId(): string }; skills?: Array<{ filePath: string; pluginRoot?: string }> };
@@ -15,7 +15,9 @@ type API = {
   on(name: "session_compact" | "session_clear" | "session_branch" | "session_tree", handler: (event: unknown, ctx: Context) => unknown): void;
   sendMessage?(message: { customType: string; content: string; display: boolean }, options: { deliverAs: "aside" }): void;
 };
-export type Options = { roots?: string[]; stateDir?: string; home?: string; placeholderKeyPath?: string };
+export type Options = { roots?: string[]; stateDir?: string; home?: string; placeholderKeyPath?: string;
+  /** Actions a running job may finish under the rules it started with. Unset: none. Only name actions that cannot change or send anything. */
+  runningReads?: (action: Action) => boolean };
 export default async function readGate(pi: API, options: Options = {}): Promise<void> {
   let placeholderKeyPath: string | (() => string) | undefined = options.placeholderKeyPath;
   if (placeholderKeyPath === undefined) {
@@ -36,7 +38,7 @@ export default async function readGate(pi: API, options: Options = {}): Promise<
   const unread = new Map<string, Set<string>>();
   // Permitted calls that others may be nested in. One that has returned but still makes calls is a background job.
   // ponytail: bash and eval entries stay until restart because the host reports no job exit; evict on one if it ever does.
-  const launches = new Map<string, { parent?: string; label: string; returned: boolean }>();
+  const launches = new Map<string, { parent?: string; label: string; returned: boolean; receipts: Record<string, string> }>();
   const announced = new Set<string>();
   /** The background job a call belongs to; undefined while every enclosing call is still waiting and will show the block itself. */
   function backgroundJob(event: Event) {
@@ -59,6 +61,16 @@ export default async function readGate(pi: API, options: Options = {}): Promise<
       }
     }
     return { block: true, reason };
+  }
+  /** The job goes on without a block to name the changed file, so tell the session, once per job and file version. */
+  function announce(job: string, launched: Record<string, string>, carried: Record<string, string>): void {
+    const changed = Object.entries(carried).filter(([path, digest]) => launched[path] !== digest && !announced.has(JSON.stringify([job, path, digest])));
+    if (!changed.length || !pi.sendMessage) return;
+    const content = `Required reading changed after a running job started.\nJob: ${launches.get(job)?.label ?? job}\n${changed.map(([path]) => `- ${path}\n`).join("")}\nThe job keeps making its read-only calls under the version it started with. Read the current file now, and stop the job if the change rules out what it does. Everything else stays blocked until you have read it. Reading does not grant approval.`;
+    try {
+      pi.sendMessage({ customType: "read-gate", content, display: true }, { deliverAs: "aside" });
+      for (const [path, digest] of changed) announced.add(JSON.stringify([job, path, digest]));
+    } catch { /* The job's next call retries the message. */ }
   }
   function current(ctx: Context): { engine: ReadGate; scope: Scope; id: string } {
     const scope = { session: ctx.sessionManager.getSessionId(), agent: ctx.agent.id };
@@ -87,12 +99,15 @@ export default async function readGate(pi: API, options: Options = {}): Promise<
       const { engine, scope, id } = current(ctx);
       const failure = poisoned.get(id);
       if (failure !== undefined) return refuse(event, failure);
-      const result = engine.check(scope, { tool: event.toolName, input: event.input, cwd: ctx.cwd });
+      const action = { tool: event.toolName, input: event.input, cwd: ctx.cwd };
+      const parent = event.parentToolCallId, launched = parent === undefined ? undefined : launches.get(parent)?.receipts;
+      const result = engine.check(scope, action, launched && options.runningReads?.(action) ? launched : undefined);
       if (!result.allowed) {
         const cut = result.missing.filter(path => unread.get(id)?.has(path));
         return refuse(event, cut.length ? `${result.reason}\nYour last read of ${cut.join(", ")} did not arrive whole; normal reads elide long lines. Read ${cut.map(path => `${path}:raw`).join(", ")} instead.` : result.reason!, result.missing);
       }
-      if (event.toolCallId !== undefined) launches.set(event.toolCallId, { parent: event.parentToolCallId, label: `${event.toolName} ${String(event.input.command ?? event.input.code ?? "").replace(/\s+/g, " ").slice(0, 160)}`.trim(), returned: false });
+      if (event.toolCallId !== undefined) launches.set(event.toolCallId, { parent: event.parentToolCallId, label: `${event.toolName} ${String(event.input.command ?? event.input.code ?? "").replace(/\s+/g, " ").slice(0, 160)}`.trim(), returned: false, receipts: ["bash", "eval"].includes(event.toolName) ? engine.current(scope, launched) : {} });
+      if (result.carried) announce(parent!, launched!, result.carried);
     } catch (error) { return refuse(event, `Read gate failed closed: ${String(error)}`); }
   });
   pi.on("tool_result", (event: Event, ctx) => {

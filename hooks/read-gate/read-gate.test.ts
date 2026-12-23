@@ -242,7 +242,7 @@ test("failed delivery path resolution logs rejection without poisoning reads or 
   expect([result, rows.find(row => row.action === "read")?.reason]).toEqual([[false, false, true, false, false, false], "Read gate ignored delivery: source file could not be resolved or read"]);
 });
 
-async function ompHost(send?: () => void) {
+async function ompHost(send?: () => void, runningReads?: (action: { tool: string }) => boolean) {
   const f = fixture();
   writeFileSync(join(f.dir, "gates.json"), JSON.stringify({ requires: ["policy.md"], before: [{ tool: "bash", command: "deploy" }, { tool: "query" }] }));
   const handlers = new Map<string, unknown>();
@@ -250,7 +250,7 @@ async function ompHost(send?: () => void) {
   await omp({
     on: (name: string, handler: unknown) => { handlers.set(name, handler); },
     sendMessage: ({ content }: { content: string }, options: unknown) => { send?.(); wakes.push({ content, options }); },
-  }, { roots: [f.dir], stateDir: join(f.dir, "omp-state"), home: f.dir, placeholderKeyPath: f.placeholderKeyPath });
+  }, { roots: [f.dir], stateDir: join(f.dir, "omp-state"), home: f.dir, placeholderKeyPath: f.placeholderKeyPath, runningReads });
   const ctx = { cwd: f.dir, agent: { id: "parent" }, sessionManager: { getSessionId: () => "session" }, skills: [] };
   const invoke = (name: string, event: unknown) => { const handler = handlers.get(name); if (typeof handler !== "function") throw new Error("missing handler"); return handler(event, ctx); };
   const call = (toolName: string, toolCallId: string, parentToolCallId?: string, input: Record<string, unknown> = {}) => invoke("tool_call", { toolName, input, toolCallId, ...(parentToolCallId && { parentToolCallId }) })?.block === true;
@@ -277,6 +277,23 @@ test("OMP keeps blocking a background job after a rule changes and wakes the ses
   expect({ current, first, other, next, reread }).toEqual({ current: [false, 0], first: [true, true, 1], other: [true, 2], next: [true, true, 3], reread: [false, 3] });
   expect(host.wakes.map(wake => wake.options)).toEqual(Array(3).fill({ deliverAs: "aside" }));
   for (const text of ["Job: bash watch one\n", "Blocked call: query\n", `- ${host.policy}\n`, "relaunch"]) expect(host.wakes[0]!.content).toContain(text);
+});
+
+test("a running job finishes named read-only actions under the rules it started with, and the session hears of each edit once", async () => {
+  const host = await ompHost(undefined, action => action.tool === "query");
+  host.call("bash", "early"); host.returned("bash", "early");
+  host.read();
+  host.call("bash", "job", undefined, { command: "watch" }); host.returned("bash", "job");
+  host.change("Changed.\n");
+  const edited = [host.call("query", "job:job:cmd:0", "job"), host.call("query", "job:job:cmd:1", "job"), host.wakes.length];
+  const elsewhere = [host.call("bash", "job:job:cmd:2", "job", { command: "deploy" }), host.call("query", "early:job:cmd:0", "early"), host.call("query", "direct"), host.call("query", "x:job:cmd:0", "unknown")];
+  host.call("bash", "late"); host.returned("bash", "late");
+  const late = host.call("query", "late:job:cmd:0", "late");
+  host.read(); host.invoke("session_compact", {});
+  const compacted = [host.call("query", "job:job:cmd:3", "job"), host.call("query", "direct-2")];
+  expect({ edited, elsewhere, late, compacted }).toEqual({ edited: [false, false, 1], elsewhere: [true, true, true, true], late: true, compacted: [false, true] });
+  expect(host.wakes[0]!.content).toContain(`Job: bash watch\n- ${host.policy}\n`);
+  expect(host.wakes[0]!.options).toEqual({ deliverAs: "aside" });
 });
 
 test("OMP wakes only for calls whose enclosing call has returned", async () => {

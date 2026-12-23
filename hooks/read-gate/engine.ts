@@ -7,7 +7,8 @@ export type Action = { tool: string; input: Record<string, unknown>; cwd: string
 type Trigger = { tool: string; path?: string; command?: string };
 type Gate = { id: string; requires: string[]; before: Trigger[]; error?: string };
 export type Snapshot = { receipts: Record<string, string>; active: string[] };
-export type Decision = { allowed: boolean; reason?: string; gates: string[]; requirements: string[]; missing: string[] };
+/** `carried`: requirements met only by the receipts a running job started with, with the version now on disk. */
+export type Decision = { allowed: boolean; reason?: string; gates: string[]; requirements: string[]; missing: string[]; carried?: Record<string, string> };
 const hash = (text: string) => createHash("sha256").update(text).digest("hex");
 /** Digest of the file as it is on disk now; undefined when it cannot be read. */
 export function version(path: string) { try { return hash(readFileSync(path, "utf8")); } catch { return undefined; } }
@@ -147,6 +148,10 @@ export class ReadGate {
   }
   snapshot(scope: Scope): Snapshot { return structuredClone(this.state(scope)); }
   compact(scope: Scope) { this.state(scope).receipts = {}; }
+  /** The receipts still current now, plus those the enclosing job carries: what a job launched now has read. */
+  current(scope: Scope, parent: Record<string, string> = {}): Record<string, string> {
+    return { ...parent, ...Object.fromEntries(Object.entries(this.state(scope).receipts).filter(([path, digest]) => version(path) === digest)) };
+  }
   private log(scope: Scope, action: Action, decision: Decision): void {
     mkdirSync(this.stateDir, { recursive: true, mode: 0o700 });
     appendFileSync(join(this.stateDir, "decisions.jsonl"), JSON.stringify({ time: new Date().toISOString(), session: scope.session, agent: scope.agent, scope: scope.coverage ?? "agent", proof: "body-match", action: action.tool, attempt: hash(JSON.stringify(action)), ...decision }) + "\n", { mode: 0o600 });
@@ -220,7 +225,8 @@ export class ReadGate {
       }
     });
   }
-  check(scope: Scope, action: Action): Decision {
+  /** `launched` holds the receipts of the running job this action belongs to; pass it only for actions an outdated rule cannot make unsafe. */
+  check(scope: Scope, action: Action, launched: Record<string, string> = {}): Decision {
     try {
       const state = this.state(scope);
       const gates = this.load().filter(g => g.before.length ? g.before.some(t => matches(t, action)) : sideEffect(action));
@@ -229,14 +235,19 @@ export class ReadGate {
         if (existsSync(local)) gates.push({ id: local, requires: [realpathSync(local)], before: [] });
       }
       const requirements = [...new Set(gates.flatMap(g => g.requires))];
+      const carried: Record<string, string> = {};
       const missing = requirements.filter(path => {
         const digest = version(path);
-        return digest === undefined || state.receipts[path] !== digest;
+        if (digest === undefined) return true;
+        if (state.receipts[path] === digest) return false;
+        if (!Object.hasOwn(launched, path)) return true;
+        carried[path] = digest;
+        return false;
       });
       const errors = gates.filter(g => g.error).map(g => `${g.id}: ${g.error}`);
       const allowed = missing.length === 0 && errors.length === 0;
       const reason = allowed ? undefined : `Read gate blocked ${action.tool}. Read completely before retrying:\n${missing.map(p => `- ${p}`).join("\n")}${errors.length ? `\nInvalid gate declaration:\n${errors.join("\n")}` : ""}\nReading does not grant approval.`;
-      const decision = { allowed, reason, gates: gates.map(g => g.id), requirements, missing };
+      const decision: Decision = { allowed, reason, gates: gates.map(g => g.id), requirements, missing, ...(Object.keys(carried).length ? { carried } : {}) };
       if (gates.length) this.log(scope, action, decision);
       return decision;
     } catch (error) {
