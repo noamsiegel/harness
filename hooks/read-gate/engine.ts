@@ -147,7 +147,8 @@ export class ReadGate {
     this.scopes.set(key(scope), state as Snapshot);
   }
   snapshot(scope: Scope): Snapshot { return structuredClone(this.state(scope)); }
-  compact(scope: Scope) { this.state(scope).receipts = {}; }
+  /** A rebuilt context holds neither the reads nor the skills. A skill's private note is required again once that skill is reopened. */
+  compact(scope: Scope) { this.scopes.set(key(scope), { receipts: {}, active: [] }); }
   /** The receipts still current now, plus those the enclosing job carries: what a job launched now has read. */
   current(scope: Scope, parent: Record<string, string> = {}): Record<string, string> {
     return { ...parent, ...Object.fromEntries(Object.entries(this.state(scope).receipts).filter(([path, digest]) => version(path) === digest)) };

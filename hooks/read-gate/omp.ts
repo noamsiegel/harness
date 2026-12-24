@@ -81,7 +81,7 @@ export default async function readGate(pi: API, options: Options = {}): Promise<
       const file = join(stateDir, "receipts", encodeURIComponent(scope.session), encodeURIComponent(scope.agent) + ".json");
       if (existsSync(file)) {
         engine.restore(scope, JSON.parse(readFileSync(file, "utf8")));
-        // A restored context must earn fresh receipts; keep its active private requirements.
+        // A restored context must earn fresh receipts and reopen the skills it still uses.
         engine.compact(scope);
       }
       engines.set(id, engine);

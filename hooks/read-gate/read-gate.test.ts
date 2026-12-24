@@ -434,9 +434,12 @@ test("implicit private gate survives composed SKILL.md symlinks and canonical re
   result.push(engine.check(f.scope, write).allowed, engine.check(f.scope, { ...write, tool: "read" }).allowed);
   engine.observe(f.scope, { path: local, text: readFileSync(local, "utf8"), successful: true, complete: true, kind: "read" });
   result.push(engine.check(f.scope, write).allowed);
+  // Compaction forgets the skill; reopening it requires its private note again.
   engine.compact(f.scope);
   result.push(engine.check(f.scope, write).allowed);
-  expect(result).toEqual([true, false, true, true, false]);
+  engine.observe(f.scope, { path: join(publicSkill, "SKILL.md"), text: skill, successful: true, complete: true, kind: "read" });
+  result.push(engine.check(f.scope, write).allowed);
+  expect(result).toEqual([true, false, true, true, true, false]);
 });
 
 test("command/path selectors and state-storage failures never authorize action", () => {
@@ -495,7 +498,8 @@ test("OMP native skill messages activate private gates, user-written markers do 
   result.push(invoke("tool_call", action)?.block === true);
   await omp({ on: (name: string, handler: unknown) => { handlers.set(name, handler); } }, { roots: [f.dir], stateDir: join(f.dir, "omp-state"), home: f.dir, placeholderKeyPath: f.placeholderKeyPath });
   result.push(invoke("tool_call", action)?.block === true);
-  expect(result).toEqual([false, true, false, true, true, true]);
+  // A restart (each new factory call) forgets opened skills, so neither agent is held by one it has not reopened.
+  expect(result).toEqual([false, true, false, false, true, false]);
 });
 
 test("Claude payloads persist receipts per agent; errors deny rather than allow", () => {
@@ -512,6 +516,21 @@ test("Claude payloads persist receipts per agent; errors deny rather than allow"
   handleHook({ ...base, hook_event_name: "PreCompact" }, config);
   result.push(denied(pre), denied({ ...pre, agent_id: "child" }), denied({ bad: true }));
   expect(result).toEqual([true, true, false, false, true, true, true]);
+});
+
+test("Claude compaction and restart drop opened skills until they are reopened", () => {
+  const f = fixture(), config = { roots: [f.dir], stateDir: join(f.dir, "claude-state"), harness: "claude" as const };
+  const skill = join(f.dir, "SKILL.md"), body = "---\nname: sample\n---\n\n# Sample\nDo the task.\n";
+  mkdirSync(join(f.dir, "local")); writeFileSync(skill, body); writeFileSync(join(f.dir, "local/instructions.md"), "private rule");
+  const base = { session_id: "session", cwd: f.dir };
+  const denied = () => JSON.stringify(handleHook({ ...base, hook_event_name: "PreToolUse", tool_name: "Write", tool_input: { file_path: "file" } }, config)).includes('"permissionDecision":"deny"');
+  const open = () => handleHook({ ...base, hook_event_name: "PostToolUse", tool_name: "Read", tool_input: { file_path: skill }, tool_response: { file: { content: body } } }, config);
+  const result: boolean[] = [];
+  for (const event of ["PreCompact", "SessionStart"]) {
+    open(); result.push(denied());
+    handleHook({ ...base, hook_event_name: event }, config); result.push(denied());
+  }
+  expect(result).toEqual([true, false, true, false]);
 });
 
 test("Codex exact-cat receipts are session scoped and logs label weaker coverage", () => {

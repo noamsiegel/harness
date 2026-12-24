@@ -38,7 +38,7 @@ export function handleHook(payload: unknown, config: { roots: string[]; stateDir
     const engine = new ReadGate(config.roots, config.stateDir);
     if (states[scope.agent]) engine.restore(scope, states[scope.agent]);
     let result: Record<string, unknown> = {};
-    if (["PreCompact", "PostCompact", "SessionStart"].includes(event)) states = Object.fromEntries(Object.entries(states).map(([agent, state]) => [agent, { receipts: {}, active: state.active }]));
+    if (["PreCompact", "PostCompact", "SessionStart"].includes(event)) states = {};
     else if (event === "PreToolUse") {
       if (typeof payload.tool_name !== "string" || !object(payload.tool_input) || typeof payload.cwd !== "string") throw new Error("invalid host action payload");
       const decision = engine.check(scope, { tool: payload.tool_name, input: payload.tool_input, cwd: payload.cwd });
