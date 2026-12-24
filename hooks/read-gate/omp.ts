@@ -104,7 +104,7 @@ export default async function readGate(pi: API, options: Options = {}): Promise<
       const result = engine.check(scope, action, launched && options.runningReads?.(action) ? launched : undefined);
       if (!result.allowed) {
         const cut = result.missing.filter(path => unread.get(id)?.has(path));
-        return refuse(event, cut.length ? `${result.reason}\nYour last read of ${cut.join(", ")} did not arrive whole; normal reads elide long lines. Read ${cut.map(path => `${path}:raw`).join(", ")} instead.` : result.reason!, result.missing);
+        return refuse(event, cut.length ? `${result.reason}\nYour last read of ${cut.join(", ")} did not match the whole file on disk: normal reads elide long lines, and rule:// can serve the copy loaded at session start. Read ${cut.map(path => `${path}:raw`).join(", ")} instead.` : result.reason!, result.missing);
       }
       if (event.toolCallId !== undefined) launches.set(event.toolCallId, { parent: event.parentToolCallId, label: `${event.toolName} ${String(event.input.command ?? event.input.code ?? "").replace(/\s+/g, " ").slice(0, 160)}`.trim(), returned: false, receipts: ["bash", "eval"].includes(event.toolName) ? engine.current(scope, launched) : {} });
       if (result.carried) announce(parent!, launched!, result.carried);
@@ -125,7 +125,9 @@ export default async function readGate(pi: API, options: Options = {}): Promise<
       if (typeof path !== "string") return;
       const partial = details.truncation?.truncated || details.truncated || details.isDirectory || details.kind === "url";
       const pluginRoot = typeof event.input.path === "string" && event.input.path.startsWith("skill://") ? ctx.skills?.find(s => s.filePath === path)?.pluginRoot : undefined;
-      const recorded = engine.observe(scope, { path, text: (event.content ?? []).filter(p => p.type === "text").map(p => p.text ?? "").join("\n"), successful: true, complete: !partial, kind: "read", pluginRoot });
+      // rule:// serves the rule without its frontmatter, as a native skill load does; the whole body must still match.
+      const kind = typeof event.input.path === "string" && event.input.path.startsWith("rule://") ? "skill" : "read";
+      const recorded = engine.observe(scope, { path, text: (event.content ?? []).filter(p => p.type === "text").map(p => p.text ?? "").join("\n"), successful: true, complete: !partial, kind, pluginRoot });
       if (recorded) persist(engine, scope);
       let real = path;
       try { real = realpathSync(path); } catch {}

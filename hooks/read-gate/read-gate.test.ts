@@ -329,6 +329,30 @@ test("OMP wakes the session when a broken gate declaration stops a background jo
   expect([blocked, host.wakes.map(wake => wake.content.includes("gates.json: invalid JSON"))]).toEqual([[true, true], [true]]);
 });
 
+test("a rule:// read without its frontmatter counts; a cut, outdated or plain-path one does not", async () => {
+  const f = fixture();
+  const front = "---\nid: policy.md\ntags: [a]\n---\n\n";
+  writeFileSync(f.policy, front + f.source);
+  const handlers = new Map<string, unknown>();
+  await omp({ on: (name: string, handler: unknown) => { handlers.set(name, handler); } }, { roots: [f.dir], stateDir: join(f.dir, "omp-state"), home: f.dir, placeholderKeyPath: f.placeholderKeyPath });
+  const ctx = { cwd: f.dir, agent: { id: "parent" }, sessionManager: { getSessionId: () => "session" }, skills: [] };
+  const invoke = (name: string, event: unknown) => { const handler = handlers.get(name); if (typeof handler !== "function") throw new Error("missing handler"); return handler(event, ctx); };
+  const allowedAfter = (path: string, text: string) => {
+    invoke("session_compact", {});
+    invoke("tool_result", { toolName: "read", input: { path }, details: { resolvedPath: f.policy }, content: [{ type: "text", text }] });
+    return invoke("tool_call", { toolName: "bash", input: f.action.input }) === undefined;
+  };
+  const served = f.source.trim();
+  expect([
+    allowedAfter("rule://policy", served),
+    allowedAfter("rule://policy:raw", served),
+    allowedAfter("rule://policy", served.replace("Preserve approval.", "")),
+    allowedAfter("rule://policy", served.replace("Read the target.", "Read an older target.")),
+    allowedAfter(f.policy, served),
+    allowedAfter(f.policy, front + f.source),
+  ]).toEqual([true, true, false, false, false, true]);
+});
+
 test("OMP names the raw read when the last read of a required file arrived cut", async () => {
   const f = fixture();
   const handlers = new Map<string, unknown>();
