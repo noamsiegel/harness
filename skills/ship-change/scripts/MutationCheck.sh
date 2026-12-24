@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Check that a focused assertion detects a behavioral mutation, then restore exact bytes.
-# Requires Bash 3.2+, Python 3 (literal replacement), and standard Unix tools.
+# Requires Bash 3.2+, Python 3.8+ (literal replacement and cache isolation), and standard Unix tools.
 #
 # Usage:
 #   MutationCheck.sh --file <path> --sed <expr> [--valid <cmd>] [--keep-output <file>] -- <test command...>
@@ -12,6 +12,8 @@
 # In --valid, {} expands to the target path. Quote it when paths may contain spaces.
 # The test command receives its arguments literally; pass the target path explicitly.
 # The report shows the last 20 lines. --keep-output saves the full mutated run.
+# Each phase uses a fresh Python bytecode cache, removed on exit. A caller's
+# PYTHONPYCACHEPREFIX is overridden only for that phase's command.
 #
 # With a host write-scope guard, supply literal file and output paths, replacement
 # operands and test commands so the host can inspect them before execution.
@@ -65,8 +67,10 @@ show_log() { tail -n 20 "$log" | sed 's/^/    | /'; }
 # The backup outlives the restore so byte-identity can actually be compared afterwards;
 # claiming "restored byte-identical" against a deleted reference would be theatre.
 restore() { cp "$backup" "$file"; }
-cleanup() { restore; rm -f "$backup" "$log"; }
+cache=""
+cleanup() { restore; rm -f "$backup" "$log"; if [[ -n "$cache" ]]; then rm -rf "$cache"; fi; }
 trap cleanup EXIT
+cache=$(mktemp -d "${TMPDIR:-/tmp}/mutcheck-cache.XXXXXX") || die "cannot create a Python cache directory"
 
 expand() { printf '%s' "${1//\{\}/$file}"; }
 
@@ -99,7 +103,7 @@ fi
 report applied "ok  ($(diff <(cat "$backup") "$file" | grep -c '^[<>]') lines differ)"
 
 if [[ -n "$valid" ]]; then
-  if ! eval "$(expand "$valid")" >/dev/null 2>&1; then
+  if ! PYTHONPYCACHEPREFIX="$cache/valid" eval "$(expand "$valid")" >/dev/null 2>&1; then
     report valid FAIL
     printf '\nThe mutated file no longer parses, so a failing test proves a broken file\n' >&2
     printf 'rather than a defended behaviour. Mutate the logic, not the syntax.\n' >&2
@@ -115,7 +119,7 @@ else
 fi
 
 mutated_failed=0
-"$@" >"$log" 2>&1 || mutated_failed=1
+PYTHONPYCACHEPREFIX="$cache/mutated" "$@" >"$log" 2>&1 || mutated_failed=1
 if [[ -n "$keep" ]]; then cp "$log" "$keep"; fi
 if [[ $mutated_failed -eq 0 ]]; then
   report red FAIL
@@ -134,7 +138,7 @@ if ! cmp -s "$backup" "$file"; then
   exit 1
 fi
 
-if ! "$@" >"$log" 2>&1; then
+if ! PYTHONPYCACHEPREFIX="$cache/restored" "$@" >"$log" 2>&1; then
   report restored FAIL
   show_log >&2
   printf '\nThe test still fails after restoring, so the red above was not caused by the\n' >&2

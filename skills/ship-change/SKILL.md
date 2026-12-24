@@ -25,7 +25,7 @@ Keep authorship, tested code, pushed code, and shipped behavior aligned.
 
 ## Mutation helper
 
-Run the bundled [MutationCheck.sh](scripts/MutationCheck.sh) after a focused test passes and before committing a new assertion. It needs Bash 3.2+, Python 3 for literal replacements, and standard Unix tools. From this skill's directory:
+Run the bundled [MutationCheck.sh](scripts/MutationCheck.sh) after a focused test passes and before committing a new assertion. It needs Bash 3.2+, Python 3.8+ for literal replacements and isolated bytecode caches, and standard Unix tools. From this skill's directory:
 
 ```sh
 bash scripts/MutationCheck.sh --file /path/to/repo/lib/parse.sh \
