@@ -2,7 +2,7 @@
 format: 1
 name: harness
 kind: recurring
-mission: Keep agent tooling reliable by fixing recurring friction.
+mission: "Keep agent tooling reliable, and keep the bots working as one team: each in its own lane, each getting better over time."
 routines:
   - Triage 20 reports; fix one shared cause; verify and draft dispositions.
   - Review local skill use and interventions weekly; refine with evals; seek approval for merges and retirement.
