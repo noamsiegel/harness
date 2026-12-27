@@ -279,6 +279,17 @@ test("OMP keeps blocking a background job after a rule changes and wakes the ses
   for (const text of ["Job: bash watch one\n", "Blocked call: query\n", `- ${host.policy}\n`, "relaunch"]) expect(host.wakes[0]!.content).toContain(text);
 });
 
+test("a job blocked again after compaction wakes the session again, though nothing changed", async () => {
+  const host = await ompHost(undefined, action => action.tool === "query");
+  host.call("bash", "watch", undefined, { command: "watch" }); host.returned("bash", "watch");
+  const unread = [host.call("query", "watch:job:cmd:0", "watch"), host.wakes.length];
+  host.read();
+  const read = [host.call("query", "watch:job:cmd:1", "watch"), host.wakes.length];
+  host.invoke("session_compact", {});
+  const compacted = [host.call("query", "watch:job:cmd:2", "watch"), host.call("query", "watch:job:cmd:3", "watch"), host.wakes.length];
+  expect({ unread, read, compacted }).toEqual({ unread: [true, 1], read: [false, 1], compacted: [true, true, 2] });
+});
+
 test("a running job finishes named read-only actions under the rules it started with, and the session hears of each edit once", async () => {
   const host = await ompHost(undefined, action => action.tool === "query");
   host.call("bash", "early"); host.returned("bash", "early");

@@ -156,5 +156,7 @@ export default async function readGate(pi: API, options: Options = {}): Promise<
     engine.compact(scope);
     persist(engine, scope);
     poisoned.delete(id);
+    // The rebuilt context lost any earlier wake, so a job blocked again must be named again (oncall's watches, 2026-12-27).
+    announced.clear();
   });
 }
