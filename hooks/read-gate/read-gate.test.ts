@@ -244,7 +244,7 @@ test("failed delivery path resolution logs rejection without poisoning reads or 
 
 async function ompHost(send?: () => void, runningReads?: (action: { tool: string }) => boolean) {
   const f = fixture();
-  writeFileSync(join(f.dir, "gates.json"), JSON.stringify({ requires: ["policy.md"], before: [{ tool: "bash", command: "deploy" }, { tool: "query" }] }));
+  writeFileSync(join(f.dir, "gates.json"), JSON.stringify({ requires: ["policy.md"], before: [{ tool: "bash", command: "deploy" }, { tool: "query" }, { tool: "execute" }] }));
   const handlers = new Map<string, unknown>();
   const wakes: { content: string; options: unknown }[] = [];
   await omp({
@@ -252,13 +252,15 @@ async function ompHost(send?: () => void, runningReads?: (action: { tool: string
     sendMessage: ({ content }: { content: string }, options: unknown) => { send?.(); wakes.push({ content, options }); },
   }, { roots: [f.dir], stateDir: join(f.dir, "omp-state"), home: f.dir, placeholderKeyPath: f.placeholderKeyPath, runningReads });
   const ctx = { cwd: f.dir, agent: { id: "parent" }, sessionManager: { getSessionId: () => "session" }, skills: [] };
-  const invoke = (name: string, event: unknown) => { const handler = handlers.get(name); if (typeof handler !== "function") throw new Error("missing handler"); return handler(event, ctx); };
+  const invoke = (name: string, event: unknown, context = ctx) => { const handler = handlers.get(name); if (typeof handler !== "function") throw new Error("missing handler"); return handler(event, context); };
   const call = (toolName: string, toolCallId: string, parentToolCallId?: string, input: Record<string, unknown> = {}) => invoke("tool_call", { toolName, input, toolCallId, ...(parentToolCallId && { parentToolCallId }) })?.block === true;
   return {
     wakes, invoke, call, policy: realpathSync(f.policy),
     returned: (toolName: string, toolCallId: string) => { invoke("tool_result", { toolName, toolCallId, input: {}, content: [] }); },
     change: (text: string) => { writeFileSync(f.policy, f.source + text); },
-    read: () => { invoke("tool_result", { toolName: "read", input: { path: f.policy }, details: { resolvedPath: f.policy }, content: [{ type: "text", text: readFileSync(f.policy, "utf8") }] }); },
+    read: (options: { text?: string; truncated?: boolean; failed?: boolean; session?: string; agent?: string } = {}) => {
+      invoke("tool_result", { toolName: "read", input: { path: f.policy }, isError: options.failed, details: { resolvedPath: f.policy, truncated: options.truncated }, content: [{ type: "text", text: options.text ?? readFileSync(f.policy, "utf8") }] }, { ...ctx, agent: { id: options.agent ?? ctx.agent.id }, sessionManager: { getSessionId: () => options.session ?? ctx.sessionManager.getSessionId() } });
+    },
   };
 }
 
@@ -283,11 +285,44 @@ test("a job blocked again after compaction wakes the session again, though nothi
   const host = await ompHost(undefined, action => action.tool === "query");
   host.call("bash", "watch", undefined, { command: "watch" }); host.returned("bash", "watch");
   const unread = [host.call("query", "watch:job:cmd:0", "watch"), host.wakes.length];
-  host.read();
-  const read = [host.call("query", "watch:job:cmd:1", "watch"), host.wakes.length];
+  const again = [host.call("query", "watch:job:cmd:1", "watch"), host.wakes.length];
   host.invoke("session_compact", {});
   const compacted = [host.call("query", "watch:job:cmd:2", "watch"), host.call("query", "watch:job:cmd:3", "watch"), host.wakes.length];
-  expect({ unread, read, compacted }).toEqual({ unread: [true, 1], read: [false, 1], compacted: [true, true, 2] });
+  expect({ unread, again, compacted }).toEqual({ unread: [true, 1], again: [true, 1], compacted: [true, true, 2] });
+});
+
+test.each(["bash", "eval"])("a running %s database watch keeps later complete reads across repeated compactions", async tool => {
+  const host = await ompHost(undefined, action => action.tool === "query");
+  host.call(tool, "watch"); host.returned(tool, "watch");
+  host.read();
+  host.invoke("session_compact", {});
+  const first = host.call("query", "watch:job:cmd:0", "watch");
+  host.call("bash", "nested", "watch"); host.returned("bash", "nested");
+  const nested = host.call("query", "nested:job:cmd:0", "nested");
+  const foreground = host.call("query", "foreground");
+  host.read();
+  const reread = host.call("query", "foreground-reread");
+  host.invoke("session_compact", {});
+  const later = host.call("query", "watch:job:cmd:1", "watch");
+  expect({ first, nested, foreground, reread, later, wakes: host.wakes }).toEqual({ first: false, nested: false, foreground: true, reread: false, later: false, wakes: [] });
+});
+
+test.each(["write", "other tool", "unclassified", "never read", "partial", "truncated", "failed", "other session", "other agent"])("later reads do not exempt %s from the background read gate", async scenario => {
+  const host = await ompHost(undefined, scenario === "unclassified" ? undefined : action => action.tool === "query");
+  host.call("bash", "watch"); host.returned("bash", "watch");
+  if (scenario !== "never read") host.read({ text: scenario === "partial" ? "# Safety" : undefined, truncated: scenario === "truncated", failed: scenario === "failed", session: scenario === "other session" ? "other-session" : undefined, agent: scenario === "other agent" ? "other-agent" : undefined });
+  host.invoke("session_compact", {});
+  const tool = scenario === "write" ? "execute" : scenario === "other tool" ? "bash" : "query";
+  const blocked = host.call(tool, "watch:job:cmd:0", "watch", { command: "deploy", sql: "SELECT 1", readOnly: true });
+  expect({ blocked, wakes: host.wakes.map(wake => ({ alert: wake.content.includes("The read gate blocked a background job"), policy: wake.content.includes(host.policy), options: wake.options })) }).toEqual({ blocked: true, wakes: [{ alert: true, policy: true, options: { deliverAs: "aside" } }] });
+});
+
+test("later reads do not exempt a still-foreground enclosing call after compaction", async () => {
+  const host = await ompHost(undefined, action => action.tool === "query");
+  host.call("eval", "foreground");
+  host.read();
+  host.invoke("session_compact", {});
+  expect({ blocked: host.call("query", "nested-query", "foreground"), wakes: host.wakes }).toEqual({ blocked: true, wakes: [] });
 });
 
 test("a running job finishes named read-only actions under the rules it started with, and the session hears of each edit once", async () => {
@@ -302,7 +337,7 @@ test("a running job finishes named read-only actions under the rules it started 
   const late = host.call("query", "late:job:cmd:0", "late");
   host.read(); host.invoke("session_compact", {});
   const compacted = [host.call("query", "job:job:cmd:3", "job"), host.call("query", "direct-2")];
-  expect({ edited, elsewhere, late, compacted }).toEqual({ edited: [false, false, 1], elsewhere: [true, true, true, true], late: true, compacted: [false, true] });
+  expect({ edited, elsewhere, late, compacted }).toEqual({ edited: [false, false, 1], elsewhere: [true, false, true, true], late: true, compacted: [false, true] });
   expect(host.wakes[0]!.content).toContain(`Job: bash watch\n- ${host.policy}\n`);
   expect(host.wakes[0]!.options).toEqual({ deliverAs: "aside" });
 });
