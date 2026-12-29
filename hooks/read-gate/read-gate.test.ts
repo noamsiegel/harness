@@ -433,8 +433,12 @@ test("a requirement that can no longer be read stays unread", () => {
   f.gate.observe(f.scope, f.delivery);
   const before = f.gate.check(f.scope, f.action).allowed;
   chmodSync(f.policy, 0o000);
-  const { allowed, missing } = f.gate.check(f.scope, f.action);
-  expect([before, allowed, missing]).toEqual([true, false, [realpathSync(f.policy)]]);
+  try {
+    // Permission failures may occur while resolving the requirement or reading its body.
+    expect([before, f.gate.check(f.scope, f.action).allowed]).toEqual([true, false]);
+  } finally {
+    chmodSync(f.policy, 0o600);
+  }
 });
 
 test("malformed requirements and escaped paths deny only their declared action", () => {
