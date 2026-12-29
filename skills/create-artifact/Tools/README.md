@@ -78,12 +78,14 @@ Use `bun Tools/artifacts.ts --help` for exact arguments. Without `--target`, eve
 - `load DIR`: validate and stage definition, files and changed items, then activate membership atomically. Preserve the same ID for refresh. A successful response contains the load UUID and counts.
 - `merge --out DIR IN_DIR IN_DIR...`: combine byte-identical definitions with disjoint keys; refuse conflicting files or existing output before writing.
 - `status`: inventory on the selected target.
-- `export ID --map FILE --out FILE [--all] [--raw FILE]`: template-mapped JSONL and optional full raw backup. Remote export requires `--raw`. Document comments also have a `.comments.jsonl` file. Outputs are private mode 600.
-- `new-round ID`: fresh answers at the same ID, only after a covering export. Remote use requires `--confirm-round ID` and automatically saves a fresh verified raw backup.
-- `teardown ID --retire-id ID`: intentionally delete page data after a covering export. Never a refresh command. Remote use automatically saves a fresh verified backup. `load DIR --revive` restores a retired ID with supplied content, not its former answers.
+- `export ID --map FILE --out FILE [--all] [--raw FILE]`: validate the map, atomically save a full raw backup, then write template-mapped JSONL. Without `--raw`, the backup is `OUT.raw.json`. Its path is printed even if mapping or a derived output fails, and successful JSON output includes `raw_out`. Raw, mapped and comment paths must be distinct. Document comments also have a `.comments.jsonl` file. Outputs are private mode 600; failed writes preserve the previous file.
+- `new-round ID`: fresh answers at the same ID, after automatically saving and verifying a fresh full backup. Remote use also requires `--confirm-round ID`.
+- `teardown ID --retire-id ID`: intentionally delete page data only after automatically saving and verifying a fresh full backup. Never a refresh command. `load DIR --revive` restores a retired ID with supplied content, not its former answers.
 - `reload-check.ts --help`: synthetic local same-ID history preservation proof. Requires fabricated bundles, a new `reload-check-*` ID and private output.
 
 The export map is JSON with values such as `$item.key`, `$answer.fields`, `$email`, `$created_at`, `$round`, `$answer_id`; `$$text` escapes a literal leading dollar sign. See [mapper](lib/export-map.ts) and [tests](test/export-map.test.ts) for supported forms. Default mapped export keeps the latest answer per reviewer in the current round; `--all` preserves superseded answers and prior rounds. Raw export always preserves all rows.
+
+Local round/teardown backups are saved under `.artifacts-state/backups` beside the selected config. Both local and deployed destructive commands bind the exact verified export ID using the existing `export-binding-v1` Worker capability; an export recorded by a failed CLI invocation cannot authorize them. Older Workers without that capability are refused. The CLI proves its own save, not storage on another client's machine; the Worker API itself has no disk-acknowledgement protocol.
 
 Element annotations, author-declared round changes, feedback Send with `review take|restore|done|status`, per-note dispositions and layout findings are described in [Local review loop](../Workflows/build-document.md#local-review-loop).
 
@@ -157,7 +159,7 @@ WRANGLER_SEND_METRICS=false bunx --no-install playwright test --config scripts/p
 
 Files ending `.pw.ts` require Chromium. They cover real local Worker/UI interaction, document sandbox restrictions, SDK anchors, decision-list reflow, theme contrast, screenshots, layout and accessibility. They are deliberately not named `.test.ts`, so plain Bun tests never collect them. Screenshots are local review candidates, not automatically approved reference images. Reports, traces, candidates, generated bundles and dependency directories are ignored.
 
-`bun run build` typechecks the shipped app and Worker and creates Worker/static assets for a publisher handoff; it reads only files inside `Tools/app` and the app's own dependencies (`bun install --frozen-lockfile` there), which is the publisher contract: publishers build an isolated copy of the approved app directory. `bun run typecheck` also covers the dev and browser-check scripts. It is not a remote operation. Optional focused mutation checks are exposed by `bun Tools/check-safety.ts --help`; run only the relevant safety slice, not an unbounded mutation campaign.
+`bun run build` typechecks the shipped app and Worker and creates Worker/static assets for a publisher handoff; it reads only files inside `Tools/app` and the app's own dependencies (`bun install --frozen-lockfile` there), which is the publisher contract: publishers build an isolated copy of the approved app directory. `bun run typecheck` also covers the dev and browser-check scripts. It is not a remote operation. Optional focused mutation checks are exposed by `bun Tools/check-safety.ts --help`; `--answer-persistence` exercises private exports, local teardown, cleared draft choices and delayed form saves against isolated broken implementations, including the real local browser app. Run only the relevant safety slice, not an unbounded mutation campaign.
 
 ## Design loop
 

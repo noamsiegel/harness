@@ -214,7 +214,7 @@ const fileMutations: [string, string, string][] = [
   ["artifacts.ts", 'json: "application/json",', ""],
 ];
 if (process.argv.includes('--help')) {
-  console.log('Usage: bun check-safety.ts [--local-targets | --document-files | --d1-writes | --evidence-first]');
+  console.log('Usage: bun check-safety.ts [--answer-persistence | --local-targets | --document-files | --d1-writes | --evidence-first]');
   process.exit(0);
 }
 const localOnly = process.argv.includes('--local-targets');
@@ -224,23 +224,41 @@ const localMutations: [string, string, string][] = [
   ['app/dev/port.ts', 'url.username || url.password', 'false'],
   ['artifacts.ts', 'requireLocalUrl(configUrl(p, cfg.url))', 'configUrl(p, cfg.url)'],
 ];
+const answersOnly = process.argv.includes("--answer-persistence");
+const answerMutations: [string, string, string][] = [
+  ["artifacts.ts", "validateTemplate(template);", ""],
+  ["lib/export-map.ts", "if (!validate && v !== null && v !== undefined)", "if (v !== null && v !== undefined)"],
+  ["artifacts.ts", "writePrivate(rawOut, JSON.stringify(bundle, null, 2));", "if (raw) writePrivate(rawOut, JSON.stringify(bundle, null, 2));"],
+  ["artifacts.ts", "return join(realpathSync(directory), ...suffix);", "return resolve(path);"],
+  ["artifacts.ts", 'descriptor = openSync(temp, "wx", 0o600);', 'descriptor = openSync(path, "w", 0o600);'],
+  ["artifacts.ts", "fsyncSync(descriptor);", ""],
+  ["artifacts.ts", 'descriptor = openSync(directory, "r");\n    fsyncSync(descriptor);', 'descriptor = openSync(directory, "r");'],
+  ["artifacts.ts", 'openSync(temp, "wx", 0o600)', 'openSync(temp, "wx", 0o644)'],
+  ["artifacts.ts", 'const exported = await backup(cfg, arg, "before-teardown");', 'const exported = { export: { id: 1 } };'],
+  ["app/src/routes/review.tsx", "if (activeKey.current === current) {", "if (true) {"],
+  ["app/src/routes/review.tsx", "if (activeKey.current !== current) return;", ""],
+  ["app/src/routes/review.tsx", "draft ? draft.chosen :", "draft?.chosen ??"],
+  ["app/src/routes/review.tsx", "const move = (delta: number) => {\n    if (saving) return;", "const move = (delta: number) => {"],
+  ["app/src/routes/review.tsx", "n: () => {\n      if (saving) return;", "n: () => {"],
+];
 const filesOnly = process.argv.includes("--document-files");
 const fileTests = ["test/document-bridge.test.ts", "test/document-cli.test.ts", "test/worker.test.ts", "test/merge.test.ts"];
 const d1Only = process.argv.includes("--d1-writes");
 const evidenceOnly = process.argv.includes("--evidence-first");
 const d1Tests = ["test/d1-writes.test.ts", "test/answer-chunks.test.ts", "test/document-target.test.ts"];
 const evidenceTests = ["test/schema-form.test.ts", "test/evidence.test.ts", "test/layout-classes.test.ts", "test/raw-jsx.test.ts"];
-const selectedMutations = localOnly ? localMutations : filesOnly ? fileMutations : evidenceOnly ? evidenceMutations : d1Only ? d1Mutations : [...mutations, ...evidenceMutations, ...d1Mutations, ...fileMutations];
-const tests = localOnly ? ["test/document-target.test.ts"] : filesOnly ? fileTests : evidenceOnly ? evidenceTests : ["test/decision-list.test.ts", "test/access.test.ts", "test/worker.test.ts", "test/export-map.test.ts", "test/schema-form.test.ts", "test/ledger-context.test.ts", "test/reload-check.test.ts", "test/display-contract.test.ts", "test/visible-noise.test.ts", "test/merge.test.ts", "test/teardown-guard.test.ts", "test/document-bridge.test.ts", "test/document-cli.test.ts", ...d1Tests];
+const selectedMutations = answersOnly ? answerMutations : localOnly ? localMutations : filesOnly ? fileMutations : evidenceOnly ? evidenceMutations : d1Only ? d1Mutations : [...mutations, ...evidenceMutations, ...d1Mutations, ...fileMutations];
+const tests = answersOnly ? ["test/document-cli.test.ts", "test/export-map.test.ts"] : localOnly ? ["test/document-target.test.ts"] : filesOnly ? fileTests : evidenceOnly ? evidenceTests : ["test/decision-list.test.ts", "test/access.test.ts", "test/worker.test.ts", "test/export-map.test.ts", "test/schema-form.test.ts", "test/ledger-context.test.ts", "test/reload-check.test.ts", "test/display-contract.test.ts", "test/visible-noise.test.ts", "test/merge.test.ts", "test/teardown-guard.test.ts", "test/document-bridge.test.ts", "test/document-cli.test.ts", ...d1Tests];
 const run = (cwd: string, paths = tests) => Bun.spawnSync(["bun", "test", ...paths], { cwd, stdout: "pipe", stderr: "pipe" });
-const runBrowser = (cwd: string) => Bun.spawnSync(["bunx", "playwright", "test", "--config", "scripts/playwright.config.ts", "document-security.pw.ts"], {
+const runBrowser = (cwd: string) => Bun.spawnSync(["bunx", "--no-install", "playwright", "test", "--config", "scripts/playwright.config.ts",
+  ...(answersOnly ? ["review-loop.pw.ts", "-g", "form answer ownership"] : ["document-security.pw.ts"])], {
   cwd: join(cwd, "app"), stdout: "pipe", stderr: "pipe",
 });
 const baseline = run(source, d1Only ? d1Tests : tests);
 if (baseline.exitCode !== 0) throw new Error(`Safety baseline failed:\n${baseline.stderr.toString()}${baseline.stdout.toString()}`);
-if (!localOnly && !d1Only && !evidenceOnly && !filesOnly) {
+if (answersOnly || (!localOnly && !d1Only && !evidenceOnly && !filesOnly)) {
   const browserBaseline = runBrowser(source);
-  if (browserBaseline.exitCode !== 0) throw new Error(`Document browser safety baseline failed:\n${browserBaseline.stderr.toString()}${browserBaseline.stdout.toString()}`);
+  if (browserBaseline.exitCode !== 0) throw new Error(`Browser safety baseline failed:\n${browserBaseline.stderr.toString()}${browserBaseline.stdout.toString()}`);
 }
 let survived = 0;
 for (const [file, from, to] of selectedMutations) {
@@ -253,7 +271,7 @@ for (const [file, from, to] of selectedMutations) {
     if (!text.includes(from)) throw new Error(`Mutation anchor missing: ${file}: ${from}`);
     writeFileSync(path, text.replace(from, to));
     // Exercise the producing module's narrow seam first. Fall back to every safety test if it survives.
-    const targeted = localOnly ? tests : filesOnly ? fileTests : d1Mutations.some(mutation => mutation[0] === file && mutation[1] === from) ? d1Tests :
+    const targeted = answersOnly || localOnly ? tests : filesOnly ? fileTests : d1Mutations.some(mutation => mutation[0] === file && mutation[1] === from) ? d1Tests :
       file === "app/worker/access.ts" ? ["test/access.test.ts"] :
       file === "app/src/lib/decision-list.ts" ? ["test/decision-list.test.ts"] :
       file === "app/worker/definition.ts" ? ["test/worker.test.ts", "test/schema-form.test.ts", "test/document-bridge.test.ts"] :
@@ -261,12 +279,15 @@ for (const [file, from, to] of selectedMutations) {
       file.startsWith("app/sdk/") || file === "app/src/lib/document-bridge.ts" ? ["test/document-bridge.test.ts"] :
       file === "artifacts.ts" ? ["test/merge.test.ts", "test/teardown-guard.test.ts", "test/document-cli.test.ts"] :
       file === "reload-check.ts" ? ["test/reload-check.test.ts"] : tests;
-    const browserMutation = file === "app/public/_headers" || from.startsWith("export const DOCUMENT_SANDBOX");
+    const browserMutation = file === "app/src/routes/review.tsx" || file === "app/public/_headers" || from.startsWith("export const DOCUMENT_SANDBOX");
     let result = browserMutation ? runBrowser(dir) : run(dir, targeted);
     if (!d1Only && !browserMutation && result.exitCode === 0 && targeted !== tests) result = run(dir);
     const killed = result.exitCode !== 0;
-    if (browserMutation && killed && !result.stdout.toString().includes("No fabricated answer may leave the document origin"))
-      throw new Error(`Browser mutation failed outside the egress assertion:\n${result.stderr.toString()}${result.stdout.toString()}`);
+    const output = result.stderr.toString() + result.stdout.toString();
+    if (answersOnly && killed && (!/expect\(|Expected(?::| pattern:)/.test(output) || /Cannot find module|SyntaxError/.test(output)))
+      throw new Error(`Answer mutation failed outside a regression assertion:\n${output}`);
+    if (!answersOnly && browserMutation && killed && !result.stdout.toString().includes("No fabricated answer may leave the document origin"))
+      throw new Error(`Browser mutation failed outside the egress assertion:\n${output}`);
     if (!killed) survived++;
     console.log(`${killed ? "killed" : "SURVIVED"} ${file}: ${from.slice(0, 70)}`);
   } finally {

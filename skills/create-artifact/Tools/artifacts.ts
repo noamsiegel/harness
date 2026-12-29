@@ -1,11 +1,11 @@
 #!/usr/bin/env bun
 // Local and explicitly named deployed artifact targets, review rounds, and private exports.
 // Data moves between this machine and the Worker directly; it never passes through an agent tool call.
-import { chmodSync, closeSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, closeSync, copyFileSync, existsSync, fsyncSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { type ExportBundle, mapAnswers } from "./lib/export-map";
+import { type ExportBundle, mapAnswers, validateTemplate } from "./lib/export-map";
 import { answerFlags, ARTIFACT_ID, EPHEMERAL_ARTIFACT_ID, FILE_NAME, isObject, itemFlags, type Definition, type Item, validateDefinition, validateItem } from "./app/worker/definition";
 import { configUrl, requireLocalUrl } from "./app/dev/port";
 import { runReviewCli } from "./review-outbox";
@@ -28,13 +28,13 @@ Commands:
                                     output, differing definitions, duplicate keys or conflicting files.
   status                            List artifacts with item, answer and export counts (admin).
   export ID --map FILE --out FILE [--all] [--raw FILE]
-                                    Record an export on the Worker, then write JSONL mapped through
-                                    the template in --map (see lib/export-map.ts). Default: latest
-                                    answer per reviewer in the current round. --all keeps every round
-                                    and superseded answer. --raw saves the full bundle with round numbers.
-  new-round ID [--confirm-round ID]  Start fresh answers at the same link. Remote targets require explicit
-                                    confirmation and a fresh verified private backup.
-  teardown ID --retire-id ID         Delete this page's D1 rows and R2 files after a covering export.
+                                    Validate --map, then atomically save the full bundle to --raw or
+                                    OUT.raw.json before writing mapped JSONL (see lib/export-map.ts).
+                                    Default JSONL: latest answer per reviewer in the current round.
+                                    --all keeps every round and superseded answer in JSONL too.
+  new-round ID [--confirm-round ID]  Start fresh answers after saving a verified private backup.
+                                    Remote targets also require explicit --confirm-round ID.
+  teardown ID --retire-id ID         Save a verified private backup, then delete this page's D1/R2 data.
                                     For content refresh, load the same ID; for fresh answers, new-round.
                                     Restore a deleted page later with load DIR --revive.
   review take                       Atomically take the oldest .review/outbox batch in the current project.
@@ -100,7 +100,7 @@ function loadConfig(path?: string, target?: string): AppConfig {
   const p = resolve(path ?? process.env.ARTIFACTS_CONFIG ?? join(TOOLS, "app/dev/app.json"));
   if (!existsSync(p)) die(`no app config at ${p}; see Tools/README.md`);
   const cfg = JSON.parse(readFileSync(p, "utf8"));
-  if (!target) return { url: requireLocalUrl(configUrl(p, cfg.url)) };
+  if (!target) return { url: requireLocalUrl(configUrl(p, cfg.url)), stateDir: resolve(dirname(p), ".artifacts-state") };
   const selected = cfg.targets?.[target];
   if (!Object.hasOwn(cfg.targets ?? {}, target) || !isObject(selected) || typeof selected.url !== "string")
     die("--target must name a configured target");
@@ -183,7 +183,7 @@ async function backup(cfg: AppConfig, id: string, phase: string): Promise<Export
   const identity = await call(cfg, "GET", "/api/me");
   if (!isObject(identity) || identity.admin !== true || !Array.isArray(identity.capabilities) ||
       !identity.capabilities.includes("export-binding-v1"))
-    throw new Error("deployed Worker lacks verified export-binding capability; deploy the matching Worker before this operation");
+    throw new Error("Worker lacks verified export-binding capability; deploy the matching Worker before this operation");
   const bundle = verifyBundle(await call(cfg, "POST", `/api/admin/a/${id}/exports`), id);
   const directory = join(cfg.stateDir!, "backups");
   mkdirSync(directory, { recursive: true, mode: 0o700 });
@@ -445,27 +445,55 @@ function merge(out: string, dirs: string[]) {
 }
 
 function writePrivate(path: string, text: string) {
-  mkdirSync(dirname(resolve(path)), { recursive: true, mode: 0o700 });
-  if (existsSync(path)) chmodSync(path, 0o600);
-  writeFileSync(path, text, { mode: 0o600, flush: true });
-  chmodSync(path, 0o600);
+  const directory = dirname(resolve(path));
+  mkdirSync(directory, { recursive: true, mode: 0o700 });
+  const temp = join(directory, `.${basename(path)}.tmp-${crypto.randomUUID()}`);
+  let descriptor: number | undefined;
+  try {
+    descriptor = openSync(temp, "wx", 0o600);
+    writeFileSync(descriptor, text);
+    fsyncSync(descriptor);
+    closeSync(descriptor);
+    descriptor = undefined;
+    renameSync(temp, path);
+    descriptor = openSync(directory, "r");
+    fsyncSync(descriptor);
+  } finally {
+    if (descriptor !== undefined) closeSync(descriptor);
+    rmSync(temp, { force: true });
+  }
 }
 
 async function exportCmd(cfg: AppConfig, id: string, mapPath: string, out: string, all: boolean, raw?: string) {
   const template = JSON.parse(readFileSync(mapPath, "utf8"));
-  if (cfg.target && !raw) die("remote export requires --raw FILE so the full backup reaches private storage");
+  validateTemplate(template);
+  const rawOut = raw ?? `${out}.raw.json`;
+  const destination = (path: string): string => {
+    const absolute = resolve(path), suffix = [basename(absolute)];
+    let directory = dirname(absolute);
+    while (!existsSync(directory)) {
+      suffix.unshift(basename(directory));
+      directory = dirname(directory);
+    }
+    return join(realpathSync(directory), ...suffix);
+  };
+  const rawDestination = destination(rawOut);
+  if ([out, `${out}.comments.jsonl`].some(path => destination(path) === rawDestination))
+    die("raw backup and mapped outputs must use distinct paths");
   const value = await call(cfg, "POST", `/api/admin/a/${id}/exports`);
   const bundle = cfg.target ? verifyBundle(value, id) : value as ExportBundle;
+  writePrivate(rawOut, JSON.stringify(bundle, null, 2));
+  console.error(`Private raw backup: ${rawOut}`);
   // Compute from the current definition even when talking to an older Worker; keep raw answers untouched.
   const byKey = new Map(bundle.items.map((item) => [item.key, item]));
   bundle.flags = Object.fromEntries(bundle.answers.map((answer) => [answer.id, [...itemFlags(byKey.get(answer.item_key)), ...answerFlags(bundle.artifact, answer.body)]]));
   const lines = mapAnswers(bundle, template, { all });
   const text = lines.map((l) => JSON.stringify(l)).join("\n") + (lines.length ? "\n" : "");
   writePrivate(out, text);
-  if (raw) writePrivate(raw, JSON.stringify(bundle, null, 2));
+  // The full bundle is already durable even if mapping or either derived output fails.
   const commentsOut = bundle.artifact.kind === "document" || (bundle.comments?.length ?? 0) > 0 ? `${out}.comments.jsonl` : undefined;
   if (commentsOut) writePrivate(commentsOut, (bundle.comments ?? []).map((comment) => JSON.stringify(comment) + "\n").join(""));
-  console.log(JSON.stringify({ artifact: id, records: lines.length, out, sha256: sha256(text), export: bundle.export,
+  console.log(JSON.stringify({ artifact: id, records: lines.length, out, raw_out: rawOut, sha256: sha256(text), export: bundle.export,
     ...(commentsOut ? { comments_out: commentsOut, comments: bundle.comments?.length ?? 0 } : {}) }));
 }
 
@@ -526,11 +554,11 @@ async function main() {
       if (!arg || !ARTIFACT_ID.test(arg)) die("new-round needs an artifact id");
       const cfg = loadConfig(values.config, values.target);
       return withTargetLock(cfg, arg, async () => {
-        const exported = cfg.target ? (values["confirm-round"] !== arg
+        const exported = cfg.target && values["confirm-round"] !== arg
           ? die("remote new-round requires --confirm-round ID after explicit approval of the named target and round reset")
-          : await backup(cfg, arg, "before-round")) : undefined;
+          : await backup(cfg, arg, "before-round");
         console.log(JSON.stringify(await call(cfg, "POST", `/api/admin/a/${arg}/rounds`,
-          exported ? JSON.stringify({ export_id: exported.export.id }) : undefined)));
+          JSON.stringify({ export_id: exported.export.id }))));
       });
     }
     case "teardown": {
@@ -539,14 +567,14 @@ async function main() {
         die(`teardown deletes ${arg}'s data and breaks its link until load --revive. To refresh content, load the same id; for fresh answers, new-round. To proceed: teardown ${arg} --retire-id ${arg}`);
       const cfg = loadConfig(values.config, values.target);
       return withTargetLock(cfg, arg, async () => {
-        const exported = cfg.target ? await backup(cfg, arg, "before-teardown") : undefined;
-        if (exported) {
+        const exported = await backup(cfg, arg, "before-teardown");
+        if (cfg.target) {
           const previous = readState(cfg, arg);
           noBroaderAudience(previous?.allow ?? null, exported.artifact.allow);
           saveState(cfg, arg, { digest: previous?.digest ?? "", pending: true, allow: exported.artifact.allow ?? null });
         }
         console.log(JSON.stringify(await call(cfg, "DELETE", `/api/admin/a/${arg}`,
-          exported ? JSON.stringify({ export_id: exported.export.id }) : undefined)));
+          JSON.stringify({ export_id: exported.export.id }))));
       });
     }
     default:

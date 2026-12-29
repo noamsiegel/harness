@@ -246,7 +246,10 @@ test("round reset and teardown require explicit intent, exact backed-up exports 
   expect(JSON.parse(request.body!).export_id).toBeGreaterThan(0);
   const exported = await f.remote(["export", id, "--map", join(f.dir, "map.json"), "--out", join(f.dir, "answers"), "--raw", join(f.dir, "raw")]);
   expect(exported.code, exported.stderr).toBe(0); expect(statSync(join(f.dir, "raw")).mode & 0o777).toBe(0o600);
-  expect((await f.remote(["export", id, "--map", join(f.dir, "map.json"), "--out", join(f.dir, "answers")])).code).toBe(1);
+  const defaultRaw = await f.remote(["export", id, "--map", join(f.dir, "map.json"), "--out", join(f.dir, "answers")]);
+  expect(defaultRaw.code, defaultRaw.stderr).toBe(0);
+  expect(JSON.parse(defaultRaw.stdout).raw_out).toBe(join(f.dir, "answers.raw.json"));
+  expect(JSON.parse(readFileSync(join(f.dir, "answers.raw.json"), "utf8")).export.id).toBeGreaterThan(0);
   const removed = await f.remote(["teardown", id, "--retire-id", id]); expect(removed.code, removed.stderr).toBe(0);
   expect(JSON.parse(removed.stdout).deleted.artifacts).toBe(1);
   expect((await f.remote(["load", f.bundle, "--revive"])).code).toBe(1);

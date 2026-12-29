@@ -1,12 +1,13 @@
 import { execFileSync } from "node:child_process";
 import { createServer, type Server } from "node:http";
-import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { DOCUMENT_CSP } from "../sdk/protocol";
 import { handleReviewRequest } from "../dev/review-plugin";
 import { runReviewCli } from "../../review-outbox";
+import { startShotsServer, type ShotsServer } from "./shots";
 test.setTimeout(15000);
 
 const build = (file: string) => execFileSync("bun", ["build", join(import.meta.dirname, file), "--target=browser", "--format=esm"], { encoding: "utf8", maxBuffer: 4 * 1024 * 1024 });
@@ -181,4 +182,105 @@ test("change stepping reveals lazy marked blocks before resolving them and wraps
   await expect(ui.locator("#changes")).toContainText("2/2: added - Added the source node");
   await expect(frame.locator('[data-artifact-change="diagram"]')).toBeVisible();
   await expect(frame.locator('[data-artifact-change="diagram"]')).toHaveCSS("outline-style", "solid");
+});
+
+test.describe("form answer ownership", () => {
+  let app: ShotsServer, bundle: string;
+  test.beforeAll(async () => {
+    test.setTimeout(90_000);
+    bundle = await mkdtemp(join(tmpdir(), "artifact-answer-browser-"));
+    await writeFile(join(bundle, "artifact.json"), JSON.stringify({
+      id: "synthetic-answer-ownership", title: "Fabricated answer ownership",
+      form: { choose: true, fields: [{ key: "decision", type: "json", label: "Decision", from_choice: "decision",
+        required: true, schema: { type: "object", properties: { verdict: { type: "string", title: "Verdict" } },
+          required: ["verdict"], additionalProperties: false } }] },
+    }));
+    await writeFile(join(bundle, "items.jsonl"), ["alpha", "beta", "gamma"].map(key => JSON.stringify({
+      key, title: `${key} evidence`, options: [{ id: "agent", label: "Synthetic agent", value: { decision: { verdict: `${key} proposed` } } }],
+    })).join("\n"));
+    app = await startShotsServer(bundle);
+  });
+  test.afterAll(async () => { app?.close(); if (bundle) await rm(bundle, { recursive: true, force: true }); });
+  test.beforeEach(async ({ page }) => {
+    const base = new URL(app.url).origin, id = "synthetic-answer-ownership";
+    // Reload the same fabricated page and start a fresh round without reusing anyone's local state.
+    const exported = await (await page.request.post(`${base}/api/admin/a/${id}/exports`, { headers: { "X-Artifacts": "1" } })).json();
+    expect((await page.request.post(`${base}/api/admin/a/${id}/rounds`, {
+      headers: { "X-Artifacts": "1" }, data: { export_id: exported.export.id },
+    })).ok()).toBe(true);
+    expect((await page.request.post(`${base}/api/a/${id}/items/beta/answers`, { headers: { "X-Artifacts": "1" },
+      data: { choice: "agent", fields: { decision: { verdict: "beta recorded" } } } })).ok()).toBe(true);
+    await page.addInitScript(key => localStorage.setItem(key, "synthetic-seen"), app.seenKey);
+    await page.goto(`${app.url}#item=alpha`);
+    await expect(page.getByRole("heading", { name: "alpha evidence", exact: true })).toBeVisible();
+    await page.getByRole("combobox", { name: "Filter review items" }).selectOption("all");
+    await page.keyboard.press("1");
+    await expect(page.getByRole("textbox", { name: "Verdict (required)", exact: true })).toHaveValue("alpha proposed");
+  });
+
+  test("navigation hotkeys stay on the saving item", async ({ page }) => {
+    const held = Promise.withResolvers<void>(), release = Promise.withResolvers<void>();
+    await page.route("**/items/beta/answers", async route => {
+      const response = await route.fetch(); held.resolve(); await release.promise; await route.fulfill({ response });
+    });
+    try {
+      // Start in the middle so both forward and backward shortcuts could navigate.
+      await page.getByRole("button", { name: "Next item (J)", exact: true }).click();
+      await expect(page.getByRole("heading", { name: "beta evidence", exact: true })).toBeVisible();
+      await page.getByRole("button", { name: /^Save and next/ }).click();
+      await held.promise;
+      const fetched: string[] = [];
+      page.on("request", request => { if (request.method() === "GET" && request.url().includes("/items/")) fetched.push(request.url()); });
+      await page.locator("body").click({ position: { x: 10, y: 10 } });
+      for (const key of ["j", "ArrowDown", "n", "k", "ArrowUp"]) {
+        await page.keyboard.press(key);
+        await page.evaluate(() => { const { promise, resolve } = Promise.withResolvers<void>(); requestAnimationFrame(() => requestAnimationFrame(() => resolve())); return promise; });
+        expect(fetched, key).toEqual([]);
+        await expect(page).toHaveURL(/#item=beta$/);
+      }
+    } finally { release.resolve(); }
+  });
+
+  for (const delayed of ["answer", "inventory"] as const) test(`late ${delayed} result never replaces the active item's evidence or draft`, async ({ page }, info) => {
+    const held = Promise.withResolvers<void>(), release = Promise.withResolvers<void>();
+    const base = new URL(app.url).origin;
+    const endpoint = delayed === "answer" ? "**/items/alpha/answers" : "**/api/a/synthetic-answer-ownership";
+    await page.route(endpoint, async route => {
+      const response = await route.fetch(); held.resolve(); await release.promise; await route.fulfill({ response });
+    }, { times: 1 });
+    try {
+      await page.getByRole("button", { name: /^Save and next/ }).click();
+      await held.promise;
+      // Filter changes can select a different item even while queue clicks and hotkeys are blocked.
+      await page.getByRole("combobox", { name: "Filter review items" }).selectOption("answered");
+      await expect(page.getByRole("heading", { name: "beta evidence", exact: true })).toBeVisible();
+      await expect(page.getByRole("textbox", { name: "Verdict (required)", exact: true })).toHaveValue("beta recorded");
+      release.resolve();
+      await expect(page.getByRole("button", { name: /^Save and next/ })).toBeEnabled();
+      await expect(page).toHaveURL(/#item=beta$/);
+      await expect(page.getByRole("heading", { name: "beta evidence", exact: true })).toBeVisible();
+      await expect(page.getByRole("textbox", { name: "Verdict (required)", exact: true })).toHaveValue("beta recorded");
+      await page.screenshot({ path: info.outputPath(`late-${delayed}-beta.png`), fullPage: true });
+      const savedAlpha = await (await page.request.get(`${base}/api/a/synthetic-answer-ownership/items/alpha`)).json();
+      expect(savedAlpha.mine.body.fields.decision.verdict).toBe("alpha proposed");
+      await page.getByRole("textbox", { name: "Verdict (required)", exact: true }).fill("beta edited");
+      await page.getByRole("button", { name: /^Save and next/ }).click();
+      await expect.poll(async () => (await (await page.request.get(`${base}/api/a/synthetic-answer-ownership/items/beta`)).json()).mine.body.fields)
+        .toEqual({ decision: { verdict: "beta edited" } });
+    } finally { release.resolve(); }
+  });
+
+  test("cleared draft choice stays cleared after returning and is not credited to the saved agent", async ({ page }) => {
+    await page.getByRole("button", { name: "Next item (J)", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "beta evidence", exact: true })).toBeVisible();
+    await page.getByRole("textbox", { name: "Verdict (required)", exact: true }).fill("my independent edit");
+    await page.getByRole("button", { name: "Next item (J)", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "gamma evidence", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Previous item (K)", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "beta evidence", exact: true })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Verdict (required)", exact: true })).toHaveValue("my independent edit");
+    const saved = page.waitForResponse(response => response.request().method() === "POST" && response.url().endsWith("/items/beta/answers"));
+    await page.getByRole("button", { name: /^Save and next/ }).click();
+    expect((await (await saved).json()).body).toEqual({ choice: null, fields: { decision: { verdict: "my independent edit" } } });
+  });
 });

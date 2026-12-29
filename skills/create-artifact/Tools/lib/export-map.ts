@@ -18,7 +18,7 @@ type Context = Record<string, unknown>;
 
 const ROOTS = ["email", "created_at", "answer_id", "artifact_id", "round", "item", "answer", "option"];
 
-function resolve(t: unknown, ctx: Context): unknown {
+function resolve(t: unknown, ctx: Context, validate = false): unknown {
   if (typeof t === "string") {
     if (t.startsWith("$$")) return t.slice(1);
     if (!t.startsWith("$")) return t;
@@ -26,20 +26,25 @@ function resolve(t: unknown, ctx: Context): unknown {
     if (!ROOTS.includes(root)) throw new Error(`unknown template root ${t}`);
     return pathGet(ctx[root], rest.join(".")) ?? null;
   }
-  if (Array.isArray(t)) return t.map((x) => resolve(x, ctx));
+  if (Array.isArray(t)) return t.map((x) => resolve(x, ctx, validate));
   if (typeof t === "object" && t !== null) {
     if ("$first" in t && Object.keys(t).length === 1) {
       const alts = t.$first;
       if (!Array.isArray(alts)) throw new Error("$first takes an array");
       for (const a of alts) {
-        const v = resolve(a, ctx);
-        if (v !== null && v !== undefined) return v;
+        const v = resolve(a, ctx, validate);
+        if (!validate && v !== null && v !== undefined) return v;
       }
       return null;
     }
-    return Object.fromEntries(Object.entries(t).map(([k, v]) => [k, resolve(v, ctx)]));
+    return Object.fromEntries(Object.entries(t).map(([k, v]) => [k, resolve(v, ctx, validate)]));
   }
   return t;
+}
+
+// Check every branch, including fallbacks that this bundle might never select.
+export function validateTemplate(template: unknown): void {
+  resolve(template, {}, true);
 }
 
 // Default: the newest answer per (item, reviewer) in the current round. `all` keeps every round.

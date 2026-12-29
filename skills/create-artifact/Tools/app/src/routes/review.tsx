@@ -1,6 +1,6 @@
 // One artifact: queue | item, votes and answer | source documents.
 import { ArrowUpRight, CircleAlert, HelpCircle, Minus } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnswerForm, fieldDisplay } from "@/components/answer-form";
 import { Instructions } from "@/components/instructions";
 import { instructionsKey, instructionsOpenOnLoad } from "@/lib/onboarding";
@@ -45,6 +45,8 @@ export function Review({ id, theme, onToggleTheme }: { id: string; theme: Theme;
   const [view, setView] = useState<ArtifactView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [current, setCurrent] = useState<string | null>(null);
+  const activeKey = useRef(current);
+  useLayoutEffect(() => { activeKey.current = current; }, [current]);
   const [itemView, setItemView] = useState<ItemView | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   const [values, setValues] = useState<FormValues>({});
@@ -118,8 +120,9 @@ export function Review({ id, theme, onToggleTheme }: { id: string; theme: Theme;
         setItemView(iv);
         setRecorded((previous) => ({ ...previous, [iv.item.key]: iv }));
         const confirmation = iv.mine ? null : confirmationValues(view.artifact, iv.item);
-        setChosen(draftAnswers[iv.item.key]?.chosen ?? iv.mine?.body.choice ?? (confirmation && view.artifact.form.choose === "required" ? iv.item.options?.find((option) => !option.advisory && option.value != null)?.id ?? null : null));
-        setValues(draftAnswers[iv.item.key]?.values ?? confirmation ?? initialValues(view.artifact.form.fields, iv.item, iv.mine?.body.fields));
+        const draft = draftAnswers[iv.item.key];
+        setChosen(draft ? draft.chosen : iv.mine?.body.choice ?? (confirmation && view.artifact.form.choose === "required" ? iv.item.options?.find((option) => !option.advisory && option.value != null)?.id ?? null : null));
+        setValues(draft ? draft.values : confirmation ?? initialValues(view.artifact.form.fields, iv.item, iv.mine?.body.fields));
         setFullForm(!confirmation);
         setExpandedFacts(new Set());
         setErrors({});
@@ -165,6 +168,7 @@ export function Review({ id, theme, onToggleTheme }: { id: string; theme: Theme;
   );
 
   const move = (delta: number) => {
+    if (saving) return;
     const i = current ? order.indexOf(current) : -1;
     const k = order[i + delta];
     if (k) setCurrent(k);
@@ -172,7 +176,7 @@ export function Review({ id, theme, onToggleTheme }: { id: string; theme: Theme;
   const nextOpen = () => order.find((k) => k !== current && (filter === "flagged" || !mineDone(k)));
 
   const submit = async () => {
-    if (!view || !itemView || !current || saving) return;
+    if (!view || !itemView || !current || itemView.item.key !== current || saving) return;
     const parsed = parseAnswer(view.artifact.form.fields, values, itemView.item);
     const choiceMissing = view.artifact.form.choose === "required" && !chosen;
     setErrors(parsed.errors);
@@ -185,10 +189,12 @@ export function Review({ id, theme, onToggleTheme }: { id: string; theme: Theme;
     setStatus("Saving...");
     try {
       const saved = await api.answer(id, current, { choice: chosen, fields: parsed.fields });
-      undo.current = { key: current, values: initialValues(view.artifact.form.fields, itemView.item, itemView.mine?.body.fields), chosen: itemView.mine?.body.choice ?? null };
       setRecorded((previous) => ({ ...previous, [current]: { ...itemView, mine: saved } }));
-      setItemView({ ...itemView, mine: saved });
-      setFullForm(true);
+      if (activeKey.current === current) {
+        undo.current = { key: current, values: initialValues(view.artifact.form.fields, itemView.item, itemView.mine?.body.fields), chosen: itemView.mine?.body.choice ?? null };
+        setItemView({ ...itemView, mine: saved });
+        setFullForm(true);
+      }
       setReviewed(true);
       const seenKey = instructionsKey(id, view.me.email);
       if (stored(seenKey) === null) {
@@ -201,6 +207,7 @@ export function Review({ id, theme, onToggleTheme }: { id: string; theme: Theme;
       }
       const fresh = await api.artifact(id);
       setView(fresh);
+      if (activeKey.current !== current) return;
       const nextFilter = !filterChosen.current ? "remaining" : filter;
       if (nextFilter !== filter) setFilter(nextFilter);
       const next = queueOrder(filterQueue(fresh.items, fresh.status, nextFilter)).find((k) => k !== current &&
@@ -208,7 +215,7 @@ export function Review({ id, theme, onToggleTheme }: { id: string; theme: Theme;
       if (next) setCurrent(next);
       else setStatus(filter === "all" ? "Saved. You have answered every item." : "Saved. You have answered every item in this filter.");
     } catch (e) {
-      setStatus(e instanceof Error ? e.message : String(e));
+      if (activeKey.current === current) setStatus(e instanceof Error ? e.message : String(e));
     } finally {
       setSaving(false);
     }
@@ -223,6 +230,7 @@ export function Review({ id, theme, onToggleTheme }: { id: string; theme: Theme;
     k: () => move(-1),
     arrowup: () => move(-1),
     n: () => {
+      if (saving) return;
       const k = nextOpen();
       if (k) setCurrent(k);
     },
