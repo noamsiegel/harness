@@ -132,7 +132,7 @@ Design every interface we build for agent consumers: CLIs, HTTP/JSON APIs, tool 
 
 ## Delegation
 
-- Delegate background outcomes through the harness's worker mechanism so the main session stays responsive. Keep short lookups, reply-critical steps and explicitly requested direct work in the main session; use deterministic jobs, not idle agents, for pure waiting.
+- The main session routes work. Workers investigate, build, check and clean up, also for the request the user is waiting on. The main session answers from what it knows, does one short lookup, asks for decisions, hands out work and checks the results. It does work directly only when the user asks for that. Use deterministic jobs, not idle agents, for pure waiting.
 - Give each worker one end-to-end outcome. Keep coupled plan-implement-test loops together. Name the acceptance seam: the function under test, its inputs and the output or downstream call to assert. Briefs carry measured facts about triggers and data flow, or make measuring them the first step.
 - A missing worker report is not a finished task. Check the original worker's live state before respawning after transport failures; do not create duplicate writers. After steering, inspect the artifact, not just job status.
 - Diagnose slow workers from measured model latency, tool calls and turn counts against the same model's baseline. Fix the recurring producer before dispatching that task class again: model selection, instructions or environment preflight, rather than repeated steering.
