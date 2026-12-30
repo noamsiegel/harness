@@ -4,12 +4,12 @@ import { dirname, join, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { parseArgs } from "node:util";
 
-type Shape = "text" | "empty-array" | "boolean" | "oid" | "commands-results" | "same-head" | "https-url";
+type Shape = "text" | "empty-array" | "boolean" | "oid" | "commands-results" | "same-head" | "https-url" | "answer-key";
 type Definition = { name: string; stages: { name: string; evidence: Record<string, Shape>; complete_when?: { key: string; equals: false } }[] };
 type Stage = string;
 type Evidence = Record<string, unknown>;
 type Run = { version: 1; runbook?: string; id: string; title: string; stages: { stage: Stage; evidence: Evidence }[] };
-const shapes = ["text", "empty-array", "boolean", "oid", "commands-results", "same-head", "https-url"];
+const shapes = ["text", "empty-array", "boolean", "oid", "commands-results", "same-head", "https-url", "answer-key"];
 export function validateRunbook(raw: unknown): Definition {
   demand(object(raw) && Object.keys(raw).every(key => ["name", "stages"].includes(key)) && text(raw.name) && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(raw.name) && raw.name.length <= 64 && Array.isArray(raw.stages) && raw.stages.length >= 2, "Invalid runbook definition");
   const seen = new Set<string>();
@@ -60,6 +60,8 @@ The vendored checker reads ../runbook.json relative to its own Tools directory.
 const object = (value: unknown): value is Evidence => value !== null && typeof value === "object" && !Array.isArray(value);
 const text = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0;
 const oid = (value: unknown) => typeof value === "string" && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(value);
+const answerKeyParts = ["exists", "rules", "facts", "cases", "held_out", "checker", "baseline", "approval"];
+const answerKey = (value: unknown) => object(value) && (value.applies === true ? answerKeyParts.every(part => text(value[part])) : value.applies === false && text(value.reason));
 function demand(ok: unknown, message: string): asserts ok { if (!ok) throw new Error(message); }
 
 function missing(stage: Stage, evidence: Evidence): string[] {
@@ -71,6 +73,7 @@ function missing(stage: Stage, evidence: Evidence): string[] {
     if (shape === "oid") return !oid(value);
     if (shape === "commands-results") return !Array.isArray(value) || value.length === 0 || value.some(row => !object(row) || !text(row.command) || !text(row.result));
     if (shape === "same-head") return !object(value) || value.head !== evidence.head || !text(value.source);
+    if (shape === "answer-key") return !answerKey(value);
     if (shape === "https-url") {
       if (!text(value)) return true;
       try { return new URL(value).protocol !== "https:"; } catch { return true; }
@@ -184,14 +187,18 @@ function main() {
       writeFileSync(path, JSON.stringify(run, null, 2) + "\n", { flag: "wx", mode: 0o600 });
     } else {
       run = load(path);
-      demand(!run.stages.some(entry => entry.stage === target), `Stage ${target} is already recorded; re-advance is refused`);
+      const recorded = run.stages.find(entry => entry.stage === target), shapes = definition.stages.find(entry => entry.name === target)!.evidence;
+      // Runs recorded before the answer-key gate existed can add that one missing key; nothing recorded can change.
+      const late = recorded !== undefined && Object.keys(evidence!).length > 0 && Object.keys(evidence!).every(key => shapes[key] === "answer-key" && !Object.hasOwn(recorded.evidence, key));
+      demand(!recorded || late, `Stage ${target} is already recorded; re-advance is refused`);
+      if (recorded) Object.assign(recorded.evidence, evidence);
       const current = report(path, run);
-      demand(current.next === target, `Cannot advance to ${target}; next stage is ${current.next ?? "none (run complete)"}`);
-      const absent = [...run.stages.flatMap(entry => missing(entry.stage, entry.evidence)), ...missing(target as Stage, evidence!)];
+      demand(late || current.next === target, `Cannot advance to ${target}; next stage is ${current.next ?? "none (run complete)"}`);
+      const absent = [...run.stages.flatMap(entry => missing(entry.stage, entry.evidence)), ...(late ? [] : missing(target as Stage, evidence!))];
       demand(absent.length === 0, `Missing or invalid evidence: ${absent.join(", ")}`);
       const ready = run.stages.find(entry => entry.stage === "merge-ready");
       if (target === "merged") demand(evidence!.head === ready!.evidence.head, "Merged head differs from the merge-ready head");
-      run.stages.push({ stage: target as Stage, evidence: evidence! });
+      if (!late) run.stages.push({ stage: target as Stage, evidence: evidence! });
       const temporary = `${path}.${randomUUID()}.tmp`;
       try {
         writeFileSync(temporary, JSON.stringify(run, null, 2) + "\n", { flag: "wx", mode: 0o600 });

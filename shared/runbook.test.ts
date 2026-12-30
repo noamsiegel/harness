@@ -5,10 +5,11 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 
 const head = "a".repeat(40), merged = "b".repeat(40);
+const answerKey: Record<string, unknown> = { applies: true, exists: "two teammates' evals searched", rules: "run book v1", facts: "saved data replays a case", cases: "30 per kind, proven by the source record", held_out: "10 per kind, unread by the builder", checker: "named reviewer agreed", baseline: "people 90%, old tool 80%", approval: "host approval receipt" };
 const steps: [string, Record<string, unknown>][] = [
   ["grill", { open_questions: [] }],
   ["aligned", { spec: "approved-spec-v1", approval: "host approval receipt" }],
-  ["designed", { design: "reuse the existing module", repo_guidance: "AGENTS.md and repository merge gate" }],
+  ["designed", { design: "reuse the existing module", repo_guidance: "AGENTS.md and repository merge gate", answer_key: answerKey }],
   ["implementing", { change: "scoped committed change" }],
   ["verified", { head, commands_results: [{ command: "bun test", result: "4 pass, 0 fail" }], end_to_end: "scratch fixture produced expected result" }],
   ["reviewing", { pr_url: "https://example.test/pull/42" }],
@@ -105,7 +106,7 @@ test("typed evidence rejects false approvals open questions and malformed proofs
     const invalid: Record<number, Record<string, unknown>[]> = {
       0: [{ open_questions: ["unresolved"] }, { open_questions: "[]" }, { open_questions: null }],
       1: [{ spec: " " }, { approval: false }, { approval: {} }],
-      2: [{ design: null }, { repo_guidance: "" }],
+      2: [{ design: null }, { repo_guidance: "" }, { answer_key: "done" }, { answer_key: {} }, { answer_key: { applies: false } }, { answer_key: { applies: false, reason: " " } }, { answer_key: { applies: "false", reason: "no" } }, ...Object.keys(answerKey).filter(part => part !== "applies").map(part => ({ answer_key: { ...answerKey, [part]: "" } }))],
       3: [{ change: " " }],
       4: [{ head: "abc" }, { head: "A".repeat(40) }, { commands_results: [] }, { commands_results: [{ command: " ", result: "pass" }] }, { commands_results: [{ command: "check", result: "" }] }, { commands_results: "pass" }, { end_to_end: "" }],
       5: [{ pr_url: "not a URL" }, { pr_url: "http://example.test/pull/42" }],
@@ -169,6 +170,26 @@ test("check reports previously damaged evidence and blocks further advancement",
     await writeFile(state, JSON.stringify(run));
     const check = await invoke(["check", "--state", state]), result = await advance(1);
     expect({ code: check.code, missing: json(check).missing, advanceCode: result.code, error: result.stderr.trim() }).toEqual({ code: 1, missing: ["grill.open_questions", "aligned.spec", "aligned.approval"], advanceCode: 1, error: "runbook: Missing or invalid evidence: grill.open_questions" });
+  });
+});
+
+test("work without automatic decisions says so instead of supplying an answer key", async () => {
+  await fixture(async ({ advance, through }) => {
+    await through(2);
+    const result = await advance(2, { ...steps[2]![1], answer_key: { applies: false, reason: "moves a button" } });
+    expect([result.code, json(result).stage]).toEqual([0, "designed"]);
+  });
+});
+
+test("a run recorded before the answer-key gate stops until it adds that key once", async () => {
+  await fixture(async ({ state, advance, through }) => {
+    await through(4);
+    const run = JSON.parse(await readFile(state, "utf8")); delete run.stages[3].evidence.answer_key;
+    await writeFile(state, JSON.stringify(run));
+    const blocked = await advance(4), changed = await advance(2, { answer_key: answerKey, design: "another design" }), invalid = await advance(2, { answer_key: { applies: true } });
+    const added = await advance(2, { answer_key: answerKey }), repeat = await advance(2, { answer_key: answerKey }), next = await advance(4);
+    const stored = JSON.parse(await readFile(state, "utf8"));
+    expect({ blocked: [blocked.code, blocked.stderr.trim()], changed: [changed.code, changed.stderr.trim()], invalid: [invalid.code, invalid.stderr.trim()], added: [added.code, json(added).stage], repeat: repeat.code, next: [next.code, json(next).stage], stages: stored.stages.map((entry: { stage: string }) => entry.stage), design: stored.stages[3].evidence.design }).toEqual({ blocked: [1, "runbook: Missing or invalid evidence: designed.answer_key"], changed: [1, "runbook: Stage designed is already recorded; re-advance is refused"], invalid: [1, "runbook: Missing or invalid evidence: designed.answer_key"], added: [0, "implementing"], repeat: 1, next: [0, "verified"], stages: ["intake", "grill", "aligned", "designed", "implementing", "verified"], design: "reuse the existing module" });
   });
 });
 

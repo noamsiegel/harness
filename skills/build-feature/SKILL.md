@@ -34,7 +34,7 @@ A stage records completed work, not permission to perform its side effects.
 | intake | A build request has a titled run | title (from start) | Start above |
 | grill | No open questions remain | open_questions | [Grill](Workflows/grill.md) |
 | aligned | The user approves one short aligned spec | spec, approval | [Align](Workflows/align.md) |
-| designed | The simplest sound long-term design is chosen | design, repo_guidance | [Design](Workflows/design.md) |
+| designed | The simplest sound long-term design is chosen, and automated decisions have an answer key | design, repo_guidance, answer_key | [Design](Workflows/design.md) |
 | implementing | The scoped change is built | change | [Implement](Workflows/implement.md) |
 | verified | Repo checks and an end-to-end proof pass on the recorded head | head, commands_results, end_to_end | [Verify](Workflows/verify.md) |
 | reviewing | The PR is open and being shepherded | pr_url | [Review](Workflows/review.md) |
@@ -44,6 +44,7 @@ A stage records completed work, not permission to perform its side effects.
 
 All evidence values are nonempty text references or observations except:
 - `open_questions` is the empty JSON array `[]`. Resolve the actual questions first.
+- `answer_key` is `{"applies":true,"exists":"…","rules":"…","facts":"…","cases":"…","held_out":"…","checker":"…","baseline":"…","approval":"…"}` for software that makes, drafts or classifies something a person decides today, else `{"applies":false,"reason":"…"}`. [Design](Workflows/design.md) defines each part. A run recorded before this gate adds it once with `advance designed`.
 - `head` and `merge_commit` are full lowercase Git object IDs (40 or 64 hex characters).
 - `commands_results` is a nonempty array of `{"command":"exact command","result":"observed result"}`.
 - `ready_to_merge` is `{"head":"same full head as this stage","source":"repo gate command and observed ready_to_merge result"}`.

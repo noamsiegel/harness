@@ -15,7 +15,10 @@ const mutants = [
   { name: "duplicate evidence", before: "!Object.hasOwn(evidence, key)", after: "true", test: "invalid CLI inputs" },
   { name: "report identity", before: "title: run.title, state: path", after: 'title: "wrong", state: path', test: "start and status expose" },
   { name: "stage skipping", before: "current.next === target", after: "true", test: "skip missing evidence" },
-  { name: "re-advance", before: "!run.stages.some(entry => entry.stage === target)", after: "true", test: "skip missing evidence" },
+  { name: "re-advance", before: "!recorded || late", after: "true", test: "skip missing evidence" },
+  { name: "late answer key only", before: 'shapes[key] === "answer-key" && !Object.hasOwn(recorded.evidence, key)', after: "true", test: "a run recorded before" },
+  { name: "answer key parts", before: "answerKeyParts.every(part => text(value[part]))", after: "true", test: "typed evidence rejects" },
+  { name: "answer key exemption reason", before: "value.applies === false && text(value.reason)", after: "value.applies === false", test: "typed evidence rejects" },
   { name: "unresolved questions", before: "!Array.isArray(value) || value.length !== 0", after: "!Array.isArray(value)", test: "typed evidence rejects" },
   { name: "text parsing", before: "value.slice(equals + 1)", after: "value.slice(equals)", test: "text evidence and repeated" },
   { name: "merged is not deployed", before: "condition && run.stages.at(-1)!.evidence[condition.key] === condition.equals", after: "condition", test: "merged with deployment is incomplete" },
@@ -39,7 +42,7 @@ const mutants = [
 // Mutate each required key independently, without changing accepted keys or the
 // successful path. The stage fixture checks every omitted key then completes it.
 const evidenceKeys: Record<string, string[]> = {
-  grill: ["open_questions"], aligned: ["spec", "approval"], designed: ["design", "repo_guidance"], implementing: ["change"],
+  grill: ["open_questions"], aligned: ["spec", "approval"], designed: ["design", "repo_guidance", "answer_key"], implementing: ["change"],
   verified: ["head", "commands_results", "end_to_end"], reviewing: ["pr_url"], "merge-ready": ["head", "ready_to_merge"],
   merged: ["head", "merge_commit", "deploy_triggered"], deployed: ["deployment", "health", "rollback"],
 };

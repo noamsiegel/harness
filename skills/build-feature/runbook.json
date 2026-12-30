@@ -24,7 +24,8 @@
       "name": "designed",
       "evidence": {
         "design": "text",
-        "repo_guidance": "text"
+        "repo_guidance": "text",
+        "answer_key": "answer-key"
       }
     },
     {
