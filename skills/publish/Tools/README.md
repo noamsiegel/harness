@@ -53,20 +53,24 @@ This CLI never exposes artifact load/reload/round/teardown commands. Private tar
   "pages": "site",
   "restrictedFolders": ["Studio/Restricted"],
   "destinations": {
-    "reviews": {"target":"drive", "destination":"Studio/Review files", "private":false},
+    "reviews": {"target":"drive", "destination":"Studio/Review files", "private":false, "allowed_domain":"example.com"},
     "personal": {"target":"drive", "destination":"https://drive.google.com/drive/folders/FOLDER_ID", "private":true},
     "site": {"target":"pages", "destination":"example-review", "account_id":"CLOUDFLARE_ACCOUNT_ID", "branch":"production", "private":false}
   }
 }
 ```
 
+Optional `allowed_domain` accepts one exact lowercase domain on a named Drive destination only: no wildcard, leading dot, `@` or scheme. It applies only when selected by name or the publish-configured default name, never raw URLs/paths, legacy defaults or `restrictedFolders`. Dry-run includes `open_to_domain` in the approval digest.
+
 The `drive` and `restrictedDrive` fields in an existing `create-video/config.json` are read-only fallback inputs when their new equivalents are absent. Nothing updates that file or silently marks a migrated destination private. No new default is saved by publishing.
 
-A create-video manifest with `privacy.mode = internal-real-data` additionally needs a nonempty `privacy.optIn` and a destination resolving to the configured Drive default or `restrictedFolders`. Inspect/redact actual capture pixels; a blur flag is not proof of redaction. Folder and target-file permissions are checked for every upload, not only sensitive videos.
+A create-video manifest with `privacy.mode = internal-real-data` additionally needs a nonempty `privacy.optIn` and a destination resolving to the configured Drive default or `restrictedFolders`. Its folder and files always require user/group-only permissions; `allowed_domain` is ignored. Inspect/redact actual capture pixels; a blur flag is not proof of redaction.
 
 ## Drive protocol and recovery
 
 Default metadata operations use [gws](https://github.com/googleworkspace/cli): `gws drive files list|get|create --params JSON [--json JSON]`, `permissions list`, `drives list`, and `revisions list|update|delete`. Listings paginate with repeated-token and incomplete-search refusal. Exact-name shared-drive paths reject duplicate/non-folder collisions. Drive file URLs resolve their authoritative single parent; folder URLs also support personal Drive.
+
+Existing parents, newly created folders and existing files are checked before writes; uploaded files are checked after completion. Journal resumes recheck permissions against current configuration. User/group permissions pass; domain permissions pass only with the exact configured `allowed_domain` for unrestricted inputs. Empty, unknown, missing-domain, other-domain and anyone permissions (including discovery-disabled links) fail closed. No permission is changed.
 
 Upstream's [README upload syntax](https://github.com/googleworkspace/cli#multipart-uploads) is `gws drive files create --json JSON --upload FILE`. Its [request implementation](https://github.com/googleworkspace/cli/tree/main/crates/google-workspace-cli/src) uses multipart, not a resumable chunk interface. Therefore metadata uses gws and uploads use Google's [documented resumable protocol](https://developers.google.com/workspace/drive/api/guides/manage-uploads#resumable) directly with `fetch` and a bearer token read only at runtime from `GOOGLE_WORKSPACE_CLI_TOKEN`. Configure gws for the same intended identity. This skill never exports credentials, installs gws globally or writes/prints bearer tokens. Resumable session identifiers are private capabilities: journals are atomic mode-600 files; keep them out of Git.
 

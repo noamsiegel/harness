@@ -5,7 +5,7 @@ import { localRemovals } from './local-cleanup.ts';
 import { ApprovalPause, PublishError as VideoError, object, fileHash as md5File, save, json, optionalJson, scalar, config, destination as selectDestination, digest, authorize, transport, type DriveTransport } from './core.ts';
 import { driveDestination, driveFileAction, readShareState, shareFiles, driveChunk, driveChunkAlignmentBytes, type ShareState } from './drive-logic.ts';
 type DriveFolder = {driveId:string;folderId:string;folderLink:string;unresolved:boolean;missing:string[]};
-export function driveClient(t: DriveTransport) {
+export function driveClient(t: DriveTransport, allowedDomain?: string, restricted = false) {
 const resumeDrive = async (id: string) => { if (!t.resume) throw new VideoError('RESUME_UNAVAILABLE','transport cannot resume approvals'); return t.resume(id); };
 async function driveCall(op: string,input: Record<string,unknown>) { return t.call(op,input); }
 const driveQuote = (v:string) => "'" + v.replace(/\\/g,"\\\\").replace(/'/g,"\\'") + "'";
@@ -137,8 +137,8 @@ async function driveDestinationFolder(destination: string, create: boolean): Pro
   return { driveId, folderId, folderLink, unresolved, missing };
 }
 async function requireRestrictedPermissions(fileId: string) {
-  const permissions = await driveList("permissions.drivePermissionsList", { supportsAllDrives: true, pageSize: 100, includePermissionsForView: "published", fields: "permissions(id,type),nextPageToken" }, { fileId });
-  if (!permissions.length || permissions.some(permission => permission.type !== "user" && permission.type !== "group")) throw new VideoError("PRIVACY_PERMISSIONS", `publishing refuses anyone, domain-wide or unverified permissions on Drive item ${fileId}; inspect its access immediately; no files were trashed`, 2, { file_id: fileId });
+  const permissions = await driveList("permissions.drivePermissionsList", { supportsAllDrives: true, pageSize: 100, includePermissionsForView: "published", fields: "permissions(id,type,domain),nextPageToken" }, { fileId });
+  if (!permissions.length || permissions.some(permission => permission.type !== "user" && permission.type !== "group" && !(allowedDomain && permission.type === "domain" && permission.domain === allowedDomain))) throw new VideoError("PRIVACY_PERMISSIONS", `publishing refuses anyone, unapproved domain-wide or unverified permissions on Drive item ${fileId}${restricted ? "; restricted inputs (internal-real-data) never allow domain-wide access" : ""}; inspect its access immediately; no files were trashed`, 2, { file_id: fileId });
 }
 
 return { driveCall, driveList, uploadToDrive, driveDestinationFolder, requireRestrictedPermissions };
@@ -172,8 +172,9 @@ async function inputFiles(paths: string[]) {
 }
 export async function drive(flags: DriveFlags, paths: string[], supplied?: DriveTransport) {
   const c = await config(), d = selectDestination(c, "drive", flags.destination);
-  const client = driveClient(supplied ?? await transport(flags.transport ?? process.env.PUBLISH_DRIVE_TRANSPORT));
   const inputs = await localInputs(flags, paths), files = await inputFiles(inputs.paths);
+  const allowedDomain = inputs.restricted || (flags.destination === undefined && c.legacyDrive) ? undefined : object(d).allowed_domain as string | undefined;
+  const client = driveClient(supplied ?? await transport(flags.transport ?? process.env.PUBLISH_DRIVE_TRANSPORT), allowedDomain, inputs.restricted);
   const folder = await client.driveDestinationFolder(d.destination, false);
   // Resolve and check the existing parent even when subfolders must be created.
   await client.requireRestrictedPermissions(folder.folderId);
@@ -214,7 +215,7 @@ export async function drive(flags: DriveFlags, paths: string[], supplied?: Drive
     }
     if (action.fileId) await client.requireRestrictedPermissions(action.fileId);
   }
-  const plan = { target: "drive", destination: d.destination, driveId: folder.driveId, folderId: folder.unresolved ? null : folder.folderId, missing: folder.missing, files: files.map((f,i) => ({ ...f, action: state.files[i]!.action, fileId: state.files[i]!.fileId ?? null })) };
+  const plan = { target: "drive", destination: d.destination, driveId: folder.driveId, folderId: folder.unresolved ? null : folder.folderId, open_to_domain: allowedDomain ?? null, missing: folder.missing, files: files.map((f,i) => ({ ...f, action: state.files[i]!.action, fileId: state.files[i]!.fileId ?? null })) };
   scalar("plan", plan, { digest: digest(plan), private: d.private, standing_approval: standing, dry_run: Boolean(flags["dry-run"]) });
   if (flags["dry-run"]) return plan;
   authorize("drive", d.private, standing, flags.approve, plan);

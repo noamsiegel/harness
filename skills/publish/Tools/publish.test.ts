@@ -13,7 +13,7 @@ beforeEach(()=>{const log=spyOn(console,"log").mockImplementation(()=>{});restor
 afterEach(()=>restoreLog());
 const md5=(s:string|Uint8Array)=>hash(s,"md5");
 type Remote={id:string;name:string;mimeType:string;size:string;md5Checksum:string;webViewLink:string;parents:string[];trashed:boolean;headRevisionId:string};
-type Fixture = { root:string;old:string|undefined;t:DriveTransport;flags:{"create-video":string;profile:string};remote:Map<string,Remote>;revisions:Map<string,{id:string;md5Checksum:string;size:string;keepForever?:boolean}[]>;calls:{op:string;input:Record<string,unknown>}[];setPermission:(s:string)=>void;setPause:(s:string)=>void;setAck:(n:number)=>void;setCorrupt:()=>void;resumes:()=>number;journal:()=>Promise<ShareState> };
+type Fixture = { root:string;old:string|undefined;t:DriveTransport;flags:{"create-video":string;profile:string};remote:Map<string,Remote>;revisions:Map<string,{id:string;md5Checksum:string;size:string;keepForever?:boolean}[]>;calls:{op:string;input:Record<string,unknown>}[];setPermission:(s:string)=>void;setPermissions:(p:Record<string,unknown>[])=>void;setPause:(s:string)=>void;setAck:(n:number)=>void;setCorrupt:()=>void;resumes:()=>number;journal:()=>Promise<ShareState> };
 async function fixture(run:(f:Fixture)=>Promise<void>){const f=await setup();try{await run(f);}finally{if(f.old===undefined)delete process.env.XDG_CONFIG_HOME;else process.env.XDG_CONFIG_HOME=f.old;await rm(f.root,{recursive:true,force:true});}}
 async function setup():Promise<Fixture>{
   const root=await mkdtemp(join(tmpdir(),"publish-test-")), old=process.env.XDG_CONFIG_HOME;process.env.XDG_CONFIG_HOME=join(root,"config");
@@ -21,11 +21,11 @@ async function setup():Promise<Fixture>{
   for(const f of shareFiles("demo"))await writeFile(join(root,"dist",f.name),`invented:${f.name}`);
   await save(join(process.env.XDG_CONFIG_HOME,"publish/config.json"),{drive:"private",destinations:{private:{target:"drive",destination:"https://drive.google.com/drive/folders/folder",private:true}}});
   const remote=new Map<string,Remote>(), revisions=new Map<string,{id:string;md5Checksum:string;size:string;keepForever?:boolean}[]>(), calls:{op:string;input:Record<string,unknown>}[]=[], sessions=new Map<string,{name:string;id:string;parts:Buffer[]}>();
-  let seq=0,permission="user",pause="",ack: number|undefined,corrupt=false,resumes=0;
+  let seq=0,permissions:Record<string,unknown>[]=[{id:"permission",type:"user"}],pause="",ack: number|undefined,corrupt=false,resumes=0;
   const t:DriveTransport={async call(op,input){calls.push({op,input});const path=(input.path??{}) as {fileId?:string;revisionId?:string};
     if(op==="files.driveFilesGet"){if(path.fileId==="folder")return {id:"folder",driveId:"drive",mimeType:"application/vnd.google-apps.folder",trashed:false};return remote.get(path.fileId!)??{};}
     if(op==="files.driveFilesList")return {files:[...remote.values()]};
-    if(op==="permissions.drivePermissionsList")return {permissions:[{id:"permission",type:permission}]};
+    if(op==="permissions.drivePermissionsList")return {permissions:permissions.map(p=>object(input.query).fields?.toString().includes("domain") ? p : {id:p.id,type:p.type})};
     if(op==="revisions.driveRevisionsList")return {revisions:revisions.get(path.fileId!)??[]};
     if(op==="revisions.driveRevisionsUpdate"){if(pause==="pin")throw new ApprovalPause("pin-request",true);const r=revisions.get(path.fileId!)!.find(r=>r.id===path.revisionId)!;r.keepForever=true;return r;}
     if(op==="revisions.driveRevisionsDelete"){if(pause==="delete")throw new ApprovalPause("delete-request",true);revisions.set(path.fileId!,revisions.get(path.fileId!)!.filter(r=>r.id!==path.revisionId));return {};}
@@ -39,7 +39,7 @@ async function setup():Promise<Fixture>{
     throw Error(`unexpected ${op}`);
   },async resume(id){resumes++;if(id==="pin-request"){const last=calls.findLast(c=>c.op==="revisions.driveRevisionsUpdate")!;pause="";return t.call(last.op,last.input);}pause="";const last=calls.findLast(c=>c.op==="upload.start")!;return t.call(last.op,last.input);}};
   const flags={"create-video":root,profile:"drive"};
-  return {root,old,t,flags,remote,revisions,calls,setPermission:(s:string)=>permission=s,setPause:(s:string)=>pause=s,setAck:(n:number)=>ack=n,setCorrupt:()=>corrupt=true,resumes:()=>resumes,journal:()=>Bun.file(join(root,".cache/share.json")).json() as Promise<ShareState>};
+  return {root,old,t,flags,remote,revisions,calls,setPermission:(s:string)=>permissions=[{id:"permission",type:s}],setPermissions:p=>permissions=p,setPause:(s:string)=>pause=s,setAck:(n:number)=>ack=n,setCorrupt:()=>corrupt=true,resumes:()=>resumes,journal:()=>Bun.file(join(root,".cache/share.json")).json() as Promise<ShareState>};
 }
 
 test("digest mismatch refuses first publish and binds full file list, bytes and destination",async()=>fixture(async f=>{
@@ -62,6 +62,126 @@ test("permission check never broadens folder or target, refusing anyone/domain/m
   expect(f.calls.some(c=>c.op.startsWith("upload")||c.op.includes("PermissionsCreate"))).toBe(false);
   await expect(driveClient({async call(){return {permissions:[]};}}).requireRestrictedPermissions("f")).rejects.toMatchObject({code:"PRIVACY_PERMISSIONS"});
   f.setPermission("user");await drive(f.flags,[],f.t);f.setPermission("domain");await expect(drive({...f.flags,replace:"true"},[],f.t)).rejects.toMatchObject({code:"PRIVACY_PERMISSIONS"});
+}));
+
+test("named exact domain allows folder, uploaded files, existing replacements and completed journals",async()=>fixture(async f=>{
+  await save(join(process.env.XDG_CONFIG_HOME!,"publish/config.json"),{drive:"reviews",destinations:{reviews:{target:"drive",destination:"https://drive.google.com/drive/folders/folder",private:false,allowed_domain:"example.com"}}});
+  f.setPermissions([{type:"user"},{type:"group"},{type:"domain",domain:"example.com"}]);
+  const plan=await drive({...f.flags,"dry-run":"true"},[],f.t);expect(object(plan).open_to_domain).toBe("example.com");
+  await drive({...f.flags,destination:"reviews",approve:digest(plan)},[],f.t);
+  expect((await f.journal()).files.every(p=>p.phase==="complete")).toBe(true);
+  await writeFile(join(f.root,"dist/demo-drive.mp4"),"edited");
+  await drive({...f.flags,replace:"true"},[],f.t);await drive({...f.flags,replace:"true"},[],f.t);
+  expect((await f.journal()).files[0]!.pinnedRevisionIds).toHaveLength(1);
+}));
+
+test("domain allowance rejects other, missing, unknown, empty and anyone permissions",async()=>fixture(async f=>{
+  await save(join(process.env.XDG_CONFIG_HOME!,"publish/config.json"),{drive:"reviews",destinations:{reviews:{target:"drive",destination:"https://drive.google.com/drive/folders/folder",private:true,allowed_domain:"example.com"}}});
+  for(const permissions of [
+    [{type:"domain",domain:"other.example"}],[{type:"domain",domain:"EXAMPLE.COM"}],[{type:"domain"}],
+    [{type:"domain",domain:"example.com"},{type:"anyone",allowFileDiscovery:false}],
+    [{type:"domain",domain:"example.com"},{type:"anyone",allowFileDiscovery:true}],
+    [{type:"unknown",domain:"example.com"}],[],
+  ]){f.setPermissions(permissions);await expect(drive(f.flags,[],f.t)).rejects.toMatchObject({code:"PRIVACY_PERMISSIONS"});}
+  expect(f.calls.some(c=>c.op.startsWith("upload"))).toBe(false);
+}));
+
+test("raw URL and path never inherit the named default domain allowance",async()=>fixture(async f=>{
+  await save(join(process.env.XDG_CONFIG_HOME!,"publish/config.json"),{drive:"reviews",restrictedFolders:["https://drive.google.com/drive/folders/folder"],destinations:{reviews:{target:"drive",destination:"https://drive.google.com/drive/folders/folder",private:true,allowed_domain:"example.com"}}});
+  f.setPermissions([{type:"domain",domain:"example.com"}]);
+  const t:DriveTransport={async call(op,input){
+    if(op==="drives.driveDrivesList")return {drives:[{id:"drive"}]};
+    if(op==="files.driveFilesList")return {files:[{id:"folder",mimeType:"application/vnd.google-apps.folder"}]};
+    return f.t.call(op,input);
+  }};
+  for(const destination of ["https://drive.google.com/drive/folders/folder","Studio/Reviews"])await expect(drive({...f.flags,destination},[],t)).rejects.toMatchObject({code:"PRIVACY_PERMISSIONS"});
+  expect(f.calls.some(c=>c.op.startsWith("upload"))).toBe(false);
+}));
+
+test("legacy default never grants a named domain allowance",async()=>fixture(async f=>{
+  await save(join(process.env.XDG_CONFIG_HOME!,"publish/config.json"),{destinations:{reviews:{target:"drive",destination:"https://drive.google.com/drive/folders/folder",private:true,allowed_domain:"example.com"}}});
+  await save(join(process.env.XDG_CONFIG_HOME!,"create-video/config.json"),{drive:"reviews",restrictedDrive:["reviews"]});
+  f.setPermissions([{type:"domain",domain:"example.com"}]);
+  await expect(drive(f.flags,[],f.t)).rejects.toMatchObject({code:"PRIVACY_PERMISSIONS"});
+  await drive({...f.flags,destination:"reviews"},[],f.t);
+  expect((await f.journal()).files.every(p=>p.phase==="complete")).toBe(true);
+}));
+
+test("restricted video ignores domain allowance on folders and files",async()=>fixture(async f=>{
+  await save(join(process.env.XDG_CONFIG_HOME!,"publish/config.json"),{drive:"reviews",destinations:{reviews:{target:"drive",destination:"https://drive.google.com/drive/folders/folder",private:true,allowed_domain:"example.com"}}});
+  await save(join(f.root,"video.json"),{id:"demo",privacy:{mode:"internal-real-data",optIn:"Approved invented capture"}});
+  f.setPermissions([{type:"domain",domain:"example.com"}]);
+  await expect(drive(f.flags,[],f.t)).rejects.toMatchObject({code:"PRIVACY_PERMISSIONS",message:expect.stringContaining("restricted inputs (internal-real-data) never allow domain-wide access")});
+  f.setPermission("user");const plan=await drive({...f.flags,"dry-run":"true"},[],f.t);expect(object(plan).open_to_domain).toBeNull();
+  const t:DriveTransport={async call(op,input){
+    if(op==="permissions.drivePermissionsList"&&object(input.path).fileId!=="folder")return {permissions:[{type:"domain",domain:"example.com"}]};
+    return f.t.call(op,input);
+  }};
+  await expect(drive(f.flags,[],t)).rejects.toMatchObject({code:"PRIVACY_PERMISSIONS",message:expect.stringContaining("restricted inputs")});
+  const starts=f.calls.filter(c=>c.op==="upload.start").length;
+  await expect(drive({...f.flags,replace:"true"},[],t)).rejects.toMatchObject({code:"PRIVACY_PERMISSIONS"});
+  expect(f.calls.filter(c=>c.op==="upload.start")).toHaveLength(starts);
+}));
+
+test("allowed_domain validates every named destination during config loading",async()=>fixture(async f=>{
+  for(const domain of ["example.com","sub.example.com","xn--example-9d0b.com"]){
+    await save(join(process.env.XDG_CONFIG_HOME!,"publish/config.json"),{destinations:{reviews:{target:"drive",allowed_domain:domain}}});await expect(config()).resolves.toBeDefined();
+  }
+  for(const domain of ["","Example.com","*.example.com",".example.com","@example.com","https://example.com","example.com/path","example.com,other.example"," example.com","example.com ","example.com\n","example.com\r\n","example.com.","localhost","127.0.0.1","bad_label.example","-bad.example","bad-.example",`${"a".repeat(64)}.example`,`${"a.".repeat(126)}com`,null,[],42]){
+    await save(join(process.env.XDG_CONFIG_HOME!,"publish/config.json"),{destinations:{unused:{target:"drive",allowed_domain:domain}}});await expect(config()).rejects.toMatchObject({code:"INVALID_CONFIG"});
+  }
+  for(const target of ["pages","artifact-app",undefined]){
+    await save(join(process.env.XDG_CONFIG_HOME!,"publish/config.json"),{destinations:{unused:{target,allowed_domain:"example.com"}}});await expect(config()).rejects.toMatchObject({code:"INVALID_CONFIG"});
+  }
+}));
+
+test("domain allowance is digest-bound in both directions",async()=>fixture(async f=>{
+  const path=join(process.env.XDG_CONFIG_HOME!,"publish/config.json"),target={target:"drive",destination:"https://drive.google.com/drive/folders/folder",private:false};
+  await save(path,{drive:"reviews",destinations:{reviews:target}});const strict=await drive({...f.flags,"dry-run":"true"},[],f.t);
+  await save(path,{drive:"reviews",destinations:{reviews:{...target,allowed_domain:"example.com"}}});const open=await drive({...f.flags,"dry-run":"true"},[],f.t);
+  expect(digest(strict)).not.toBe(digest(open));
+  await expect(drive({...f.flags,approve:digest(strict)},[],f.t)).rejects.toMatchObject({code:"APPROVAL_REQUIRED"});
+  await save(path,{drive:"reviews",destinations:{reviews:target}});
+  await expect(drive({...f.flags,approve:digest(open)},[],f.t)).rejects.toMatchObject({code:"APPROVAL_REQUIRED"});
+  expect(f.calls.some(c=>c.op.startsWith("upload"))).toBe(false);
+}));
+
+test("resumed journal rechecks current allowance after config removal",async()=>fixture(async f=>{
+  const path=join(process.env.XDG_CONFIG_HOME!,"publish/config.json"),target={target:"drive",destination:"https://drive.google.com/drive/folders/folder",private:true};
+  await save(path,{drive:"reviews",destinations:{reviews:{...target,allowed_domain:"example.com"}}});
+  f.setPermissions([{type:"domain",domain:"example.com"}]);await drive(f.flags,[],f.t);
+  await writeFile(join(f.root,"dist/demo-drive.mp4"),"edited");f.setPause("upload");
+  const t:DriveTransport={call:f.t.call,async resume(){throw Error("simulated stop before resume");}};
+  await expect(drive({...f.flags,replace:"true"},[],t)).rejects.toThrow("simulated stop");
+  expect((await f.journal()).files[0]!.phase).toBe("pending");
+  await save(path,{drive:"reviews",destinations:{reviews:target}});
+  const starts=f.calls.filter(c=>c.op==="upload.start").length;
+  await expect(drive({...f.flags,replace:"true"},[],f.t)).rejects.toMatchObject({code:"PRIVACY_PERMISSIONS"});
+  expect(f.resumes()).toBe(0);expect(f.calls.filter(c=>c.op==="upload.start")).toHaveLength(starts);
+  f.setPermission("user");
+  const fileDomain:DriveTransport={async call(op,input){
+    if(op==="permissions.drivePermissionsList"&&object(input.path).fileId!=="folder")return {permissions:[{type:"domain",domain:"example.com"}]};
+    return f.t.call(op,input);
+  },resume:f.t.resume};
+  await expect(drive({...f.flags,replace:"true"},[],fileDomain)).rejects.toMatchObject({code:"PRIVACY_PERMISSIONS"});
+  expect(f.resumes()).toBe(0);
+}));
+
+test("domain allowance covers missing parents and newly created folders",async()=>fixture(async f=>{
+  await save(join(process.env.XDG_CONFIG_HOME!,"publish/config.json"),{drive:"reviews",destinations:{reviews:{target:"drive",destination:"Studio/Reviews/Exports",private:true,allowed_domain:"example.com"}}});
+  f.setPermissions([{type:"domain",domain:"example.com"}]);const checked:string[]=[],created:string[]=[];
+  const t:DriveTransport={async call(op,input){
+    if(op==="drives.driveDrivesList")return {drives:[{id:"drive"}]};
+    if(op==="files.driveFilesList")return {files:[]};
+    if(op==="files.driveFilesCreate"){
+      const body=object(JSON.parse(Buffer.from(String(input.body),"base64").toString())),id=`folder-${created.length}`;created.push(id);return {...body,id};
+    }
+    if(op==="permissions.drivePermissionsList")checked.push(String(object(input.path).fileId));
+    return f.t.call(op,input);
+  }};
+  const plan=await drive({...f.flags,"dry-run":"true"},[],t);expect(object(plan).missing).toEqual(["Reviews","Exports"]);expect(created).toEqual([]);
+  await drive(f.flags,[],t);expect(created).toEqual(["folder-0","folder-1"]);
+  for(const id of ["drive",...created,...(await f.journal()).files.map(p=>p.id!)])expect(checked).toContain(id);
 }));
 
 test("journaled replacement keeps IDs and URLs, pins verified superseded revisions and records retention",async()=>fixture(async f=>{

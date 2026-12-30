@@ -48,10 +48,13 @@ export const configRoot = () => join(process.env.XDG_CONFIG_HOME || join(homedir
 export async function config() {
   const old = object(await optionalJson(join(configRoot(),"create-video/config.json")) ?? {});
   const c = object(await optionalJson(join(configRoot(),"publish/config.json")) ?? {});
-  if (c.destinations !== undefined) object(c.destinations);
+  if (c.destinations !== undefined) for (const value of Object.values(object(c.destinations))) {
+    const record = object(value), domain = record.allowed_domain;
+    if (domain !== undefined && (record.target !== "drive" || typeof domain !== "string" || !/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(domain))) throw new PublishError("INVALID_CONFIG", "allowed_domain requires a Drive destination and one exact lowercase domain");
+  }
   const restricted = c.restrictedFolders ?? old.restrictedDrive ?? [];
   if (!Array.isArray(restricted) || restricted.some((x: unknown) => typeof x !== "string" || !x)) throw new PublishError("INVALID_CONFIG", "restrictedFolders must be nonempty strings");
-  return { ...c, drive: c.drive ?? old.drive, restrictedFolders: restricted as string[] };
+  return { ...c, drive: c.drive ?? old.drive, legacyDrive: c.drive == null && old.drive !== undefined, restrictedFolders: restricted as string[] };
 }
 export function destination(c: Record<string, unknown>, target: string, name?: string) {
   const key = name ?? c[target]; if (typeof key !== "string" || !key) throw new PublishError("DESTINATION_REQUIRED", "select a configured destination or pass --destination");
