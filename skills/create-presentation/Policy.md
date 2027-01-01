@@ -6,7 +6,7 @@ Read only the sections needed for the current phase. Tools own deterministic che
 
 ## Interview
 
-Group related questions into one round, with context, distinct options and the agent's recommendation visible. Use the host's approval prompt or an explicit chat reply for approvals. Extract answers already supplied before asking again. Name the actor in every option.
+Group related questions into one round, with context, distinct options and the agent's recommendation visible. Use one form per round when the host has a form tool; plain chat is allowed only when it has none. Use the host's approval prompt or an explicit chat reply for approvals. Extract answers already supplied before asking again. Name the actor in every option.
 
 - Round 1: audience, desired action, before-state and its cost, leading pain points, confidentiality, deliverable and duration.
 - Round 2: hero numbers, cost and denominators, credit/attribution risk, hook story, vision, format.
