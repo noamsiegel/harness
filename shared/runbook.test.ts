@@ -272,3 +272,62 @@ test("state identity prevents using another runbook checker and legacy idea runs
     expect([legacy.code, json(legacy).next]).toEqual([0, "grill"]);
   });
 });
+
+test("ending unverified preserves missing proof and is terminal, never complete", async () => {
+  await fixture(async ({ state, invoke, advance, through }) => {
+    await through(0);
+    const before = JSON.parse(await readFile(state, "utf8"));
+    const end = await invoke(["end", "--unverified", "--reason", "Required observation was not recorded", "--state", state]);
+    expect(end.code).toBe(0);
+    const value = json(end), stored = JSON.parse(await readFile(state, "utf8"));
+    expect({ status: value.status, complete: value.complete, stage: value.stage, next: value.next, missing: value.missing }).toEqual({
+      status: "ended, not verified", complete: false, stage: "intake", next: "grill", missing: ["grill.open_questions"],
+    });
+    expect(stored).toEqual({ ...before, ended: { unverified: true, reason: "Required observation was not recorded", at: expect.any(String) } });
+    expect(Number.isFinite(Date.parse(stored.ended.at))).toBe(true);
+    const status = await invoke(["status", "--state", state]), check = await invoke(["check", "--state", state]);
+    expect({ status: status.code, same: status.stdout === end.stdout && check.stdout === end.stdout, check: check.code }).toEqual({ status: 0, same: true, check: 1 });
+    const bytes = await readFile(state, "utf8");
+    const again = await invoke(["end", "--unverified", "--reason", "Replacement reason", "--state", state]), resumed = await advance(0);
+    expect([again.code, resumed.code, await readFile(state, "utf8") === bytes]).toEqual([1, 1, true]);
+  });
+});
+
+test("ending requires explicit unverified and a reason before effects", async () => {
+  await fixture(async ({ root, state, invoke }) => {
+    for (const args of [["end"], ["end", "--reason", "Missing proof"], ["end", "--unverified"], ["end", "--unverified", "--reason", " "], ["status", "--unverified"], ["start", "--title", "Example", "--reason", "No"]]) {
+      const result = await invoke([...args, "--state", state]);
+      expect({ code: result.code, stdout: result.stdout, created: existsSync(join(root, "private")) }).toEqual({ code: 1, stdout: "", created: false });
+    }
+  });
+});
+
+test("ending refuses verified runs and respects writer locks", async () => {
+  await fixture(async ({ state, invoke, through }) => {
+    await through(0);
+    const before = await readFile(state, "utf8");
+    await writeFile(`${state}.lock`, "owned by another writer");
+    const blocked = await invoke(["end", "--unverified", "--reason", "Missing proof", "--state", state]);
+    expect({ code: blocked.code, diagnostic: blocked.stderr.includes("Run is locked"), unchanged: await readFile(state, "utf8") === before }).toEqual({ code: 1, diagnostic: true, unchanged: true });
+  });
+  await fixture(async ({ state, invoke, through }) => {
+    await through(8);
+    const before = await readFile(state, "utf8"), result = await invoke(["end", "--unverified", "--reason", "Cannot downgrade", "--state", state]);
+    expect({ code: result.code, unchanged: await readFile(state, "utf8") === before }).toEqual({ code: 1, unchanged: true });
+  });
+});
+
+test("malformed unverified ends fail closed even after completed stages", async () => {
+  await fixture(async ({ state, invoke, through }) => {
+    await through(8);
+    const original = JSON.parse(await readFile(state, "utf8")), valid = { unverified: true, reason: "Missing proof", at: "2026-01-01T00:00:00.000Z" };
+    for (const ended of [null, {}, { ...valid, unverified: false }, { ...valid, reason: " " }, { ...valid, at: "not a date" }, { ...valid, extra: true }]) {
+      await writeFile(state, JSON.stringify({ ...original, ended }));
+      const result = await invoke(["check", "--state", state]);
+      expect({ code: result.code, stdout: result.stdout, diagnostic: result.stderr.includes("Invalid runbook end") }).toEqual({ code: 1, stdout: "", diagnostic: true });
+    }
+    await writeFile(state, JSON.stringify({ ...original, ended: valid }));
+    const result = await invoke(["check", "--state", state]);
+    expect({ code: result.code, complete: json(result).complete, status: json(result).status }).toEqual({ code: 1, complete: false, status: "ended, not verified" });
+  });
+});

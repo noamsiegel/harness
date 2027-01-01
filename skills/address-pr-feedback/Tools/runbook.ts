@@ -8,7 +8,7 @@ type Shape = "text" | "empty-array" | "boolean" | "oid" | "commands-results" | "
 type Definition = { name: string; stages: { name: string; evidence: Record<string, Shape>; complete_when?: { key: string; equals: false } }[] };
 type Stage = string;
 type Evidence = Record<string, unknown>;
-type Run = { version: 1; runbook?: string; id: string; title: string; stages: { stage: Stage; evidence: Evidence }[] };
+type Run = { version: 1; runbook?: string; id: string; title: string; stages: { stage: Stage; evidence: Evidence }[]; ended?: { unverified: true; reason: string; at: string } };
 const shapes = ["text", "empty-array", "boolean", "oid", "commands-results", "same-head", "https-url", "answer-key"];
 export function validateRunbook(raw: unknown): Definition {
   demand(object(raw) && Object.keys(raw).every(key => ["name", "stages"].includes(key)) && text(raw.name) && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(raw.name) && raw.name.length <= 64 && Array.isArray(raw.stages) && raw.stages.length >= 2, "Invalid runbook definition");
@@ -39,6 +39,7 @@ Commands:
   status                             Print run, completed stages and next gate
   advance STAGE --evidence VALUE...   Record the next completed stage only
   check                              Exit 1 with missing evidence until complete
+  end --unverified --reason TEXT      End without claiming missing verification
 
 Options:
   --run ID       Select one run when a worktree has multiple runs
@@ -55,6 +56,11 @@ start prints the generated run id and absolute state path. With one run, later
 commands select it automatically; with several, use --run or --state explicitly.
 Successful data commands print one JSON object. Errors go to stderr, exit 1.
 check prints a JSON report even when incomplete. Completion follows runbook.json.
+An unverified end is terminal: status is "ended, not verified", complete stays
+false, and check exits 1. Its reason and timestamp preserve why proof is missing.
+Ended runs cannot advance or change their reason; start a new run to resume work.
+State remains in the Git admin directory. Preserve all run records outside it
+before removing a linked worktree; --state can read the preserved files later.
 The vendored checker reads ../runbook.json relative to its own Tools directory.
 `;
 const object = (value: unknown): value is Evidence => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -86,6 +92,10 @@ function load(path: string): Run {
   const raw: unknown = JSON.parse(readFileSync(path, "utf8"));
   demand(object(raw) && raw.version === 1 && text(raw.id) && text(raw.title) && Array.isArray(raw.stages) && raw.stages.length > 0 && raw.stages.length <= stages.length, "Invalid runbook state or unsupported version");
   demand(raw.runbook === definition.name || raw.runbook === undefined && definition.name === "build-feature", "Runbook state belongs to a different runbook");
+  if (raw.ended !== undefined) {
+    const ended = raw.ended;
+    demand(object(ended) && Object.keys(ended).length === 3 && ended.unverified === true && text(ended.reason) && text(ended.at) && Number.isFinite(Date.parse(ended.at)), "Invalid runbook end");
+  }
   raw.stages.forEach((entry, index) => {
     demand(object(entry) && entry.stage === stages[index] && object(entry.evidence), "Invalid runbook stage history: stages must be contiguous from intake");
     demand(Object.keys(entry.evidence).every(key => required[stages[index]!].includes(key)), `Unknown evidence key in ${entry.stage}`);
@@ -108,7 +118,8 @@ function report(path: string, run: Run) {
   const next = condition && run.stages.at(-1)!.evidence[condition.key] === condition.equals ? null : stages[run.stages.length] ?? null;
   const absent = run.stages.flatMap(entry => missing(entry.stage, entry.evidence));
   if (next) absent.push(...required[next].map(key => `${next}.${key}`));
-  return { run: run.id, title: run.title, state: path, stage: last, completed: run.stages.map(entry => entry.stage), next, missing: absent, complete: absent.length === 0 && next === null };
+  return { run: run.id, title: run.title, state: path, stage: last, completed: run.stages.map(entry => entry.stage), next, missing: absent, complete: !run.ended && absent.length === 0 && next === null,
+    ...(run.ended ? { status: "ended, not verified", ended: run.ended } : {}) };
 }
 
 function evidenceFrom(values: string[], stage: Stage): Evidence {
@@ -134,11 +145,12 @@ function evidenceFrom(values: string[], stage: Stage): Evidence {
 function main() {
   const { values, positionals } = parseArgs({ args: Bun.argv.slice(2), allowPositionals: true, options: {
     title: { type: "string" }, run: { type: "string" }, state: { type: "string" }, evidence: { type: "string", multiple: true }, help: { type: "boolean", short: "h" },
+    unverified: { type: "boolean" }, reason: { type: "string" },
   } });
   if (values.help) { console.log(HELP); return; }
   configure(resolve(import.meta.dir, "../runbook.json"));
   const [command, target] = positionals;
-  demand(command && ["start", "status", "advance", "check"].includes(command), "Expected start, status, advance or check; use --help");
+  demand(command && ["start", "status", "advance", "check", "end"].includes(command), "Expected start, status, advance, check or end; use --help");
   demand(positionals.length === (command === "advance" ? 2 : 1), "Unexpected or missing positional argument");
   demand(values.state === undefined || text(values.state), "--state must be a nonempty path");
   demand(!(values.state !== undefined && values.run !== undefined), "Use --run or --state, not both");
@@ -146,6 +158,7 @@ function main() {
   demand(command === "start" ? text(values.title) && values.run === undefined : values.title === undefined, "--title is required only for start; --run selects an existing run");
   demand(command === "advance" || values.evidence === undefined, "--evidence is only valid with advance");
   demand(command !== "advance" || stages.includes(target as Stage), `Unknown stage: ${target}`);
+  demand(command === "end" ? values.unverified === true && text(values.reason) : values.unverified === undefined && values.reason === undefined, "end requires --unverified --reason TEXT; these options are only valid with end");
   // Parse before creating a directory or lock, even for malformed advance inputs.
   const evidence = command === "advance" ? evidenceFrom(values.evidence ?? [], target as Stage) : undefined;
   const id = command === "start" ? randomUUID() : values.run;
@@ -187,18 +200,24 @@ function main() {
       writeFileSync(path, JSON.stringify(run, null, 2) + "\n", { flag: "wx", mode: 0o600 });
     } else {
       run = load(path);
-      const recorded = run.stages.find(entry => entry.stage === target), shapes = definition.stages.find(entry => entry.name === target)!.evidence;
-      // Runs recorded before the answer-key gate existed can add that one missing key; nothing recorded can change.
-      const late = recorded !== undefined && Object.keys(evidence!).length > 0 && Object.keys(evidence!).every(key => shapes[key] === "answer-key" && !Object.hasOwn(recorded.evidence, key));
-      demand(!recorded || late, `Stage ${target} is already recorded; re-advance is refused`);
-      if (recorded) Object.assign(recorded.evidence, evidence);
-      const current = report(path, run);
-      demand(late || current.next === target, `Cannot advance to ${target}; next stage is ${current.next ?? "none (run complete)"}`);
-      const absent = [...run.stages.flatMap(entry => missing(entry.stage, entry.evidence)), ...(late ? [] : missing(target as Stage, evidence!))];
-      demand(absent.length === 0, `Missing or invalid evidence: ${absent.join(", ")}`);
-      const ready = run.stages.find(entry => entry.stage === "merge-ready");
-      if (target === "merged") demand(evidence!.head === ready!.evidence.head, "Merged head differs from the merge-ready head");
-      if (!late) run.stages.push({ stage: target as Stage, evidence: evidence! });
+      demand(!run.ended, "Run ended, not verified; start a new run instead of rewriting its outcome");
+      if (command === "end") {
+        demand(!report(path, run).complete, "Run is already complete; refusing an unverified end");
+        run.ended = { unverified: true, reason: values.reason!, at: new Date().toISOString() };
+      } else {
+        const recorded = run.stages.find(entry => entry.stage === target), shapes = definition.stages.find(entry => entry.name === target)!.evidence;
+        // Runs recorded before the answer-key gate existed can add that one missing key; nothing recorded can change.
+        const late = recorded !== undefined && Object.keys(evidence!).length > 0 && Object.keys(evidence!).every(key => shapes[key] === "answer-key" && !Object.hasOwn(recorded.evidence, key));
+        demand(!recorded || late, `Stage ${target} is already recorded; re-advance is refused`);
+        if (recorded) Object.assign(recorded.evidence, evidence);
+        const current = report(path, run);
+        demand(late || current.next === target, `Cannot advance to ${target}; next stage is ${current.next ?? "none (run complete)"}`);
+        const absent = [...run.stages.flatMap(entry => missing(entry.stage, entry.evidence)), ...(late ? [] : missing(target as Stage, evidence!))];
+        demand(absent.length === 0, `Missing or invalid evidence: ${absent.join(", ")}`);
+        const ready = run.stages.find(entry => entry.stage === "merge-ready");
+        if (target === "merged") demand(evidence!.head === ready!.evidence.head, "Merged head differs from the merge-ready head");
+        if (!late) run.stages.push({ stage: target as Stage, evidence: evidence! });
+      }
       const temporary = `${path}.${randomUUID()}.tmp`;
       try {
         writeFileSync(temporary, JSON.stringify(run, null, 2) + "\n", { flag: "wx", mode: 0o600 });

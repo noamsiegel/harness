@@ -37,6 +37,16 @@ const mutants = [
   { name: "ambiguous selection", before: 'files.length === 1, `Multiple runbook runs', after: 'true, `Multiple runbook runs', test: "Git discovery supports multiple runs" },
   { name: "worktree isolation", before: '"--absolute-git-dir"],', after: '"--git-common-dir"],', test: "linked worktrees keep separate" },
   { name: "runbook identity", before: 'raw.runbook === definition.name || raw.runbook === undefined && definition.name === "build-feature"', after: "true", test: "state identity prevents" },
+  { name: "unverified report never completes", before: "complete: !run.ended &&", after: "complete:", test: "malformed unverified ends" },
+  { name: "unverified end label", before: 'status: "ended, not verified"', after: 'status: "verified"', test: "ending unverified" },
+  { name: "unverified end is immutable", before: 'demand(!run.ended, "Run ended', after: 'demand(true, "Run ended', test: "ending unverified" },
+  { name: "explicit unverified required", before: 'values.unverified === true && text(values.reason)', after: 'text(values.reason)', test: "ending requires explicit" },
+  { name: "unverified reason required", before: 'values.unverified === true && text(values.reason)', after: 'values.unverified === true', test: "ending requires explicit" },
+  { name: "completed run cannot be downgraded", before: 'demand(!report(path, run).complete, "Run is already', after: 'demand(true, "Run is already', test: "ending refuses verified" },
+  { name: "stored unverified marker", before: 'ended.unverified === true', after: 'true', test: "malformed unverified ends" },
+  { name: "stored end reason", before: 'text(ended.reason)', after: 'true', test: "malformed unverified ends" },
+  { name: "stored end timestamp", before: 'Number.isFinite(Date.parse(ended.at))', after: 'true', test: "malformed unverified ends" },
+  { name: "stored end shape", before: 'Object.keys(ended).length === 3', after: 'true', test: "malformed unverified ends" },
 ];
 
 // Mutate each required key independently, without changing accepted keys or the
